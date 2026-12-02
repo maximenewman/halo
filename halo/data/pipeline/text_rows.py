@@ -175,11 +175,12 @@ def build_text_batch_processor(
     cap = max_length - 1 if add_eos else max_length
 
     def process_batch(batch: Mapping[str, list]) -> pa.Table:
+        texts = [text for text in batch.get(text_field, ()) if isinstance(text, str) and text]
+        # One call for the batch: a call per document runs the tokenizer's Python layer once per document. None for an
+        # empty batch, which a tokenizer refuses.
+        encoded = tokenizer(texts, add_special_tokens=False, truncation=False)["input_ids"] if texts else ()
         documents = []
-        for text in batch.get(text_field, ()):
-            if not isinstance(text, str) or not text:
-                continue
-            ids = tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
+        for ids in encoded:
             if truncate and len(ids) > cap:
                 ids = ids[:cap]
             if add_eos:

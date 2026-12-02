@@ -42,10 +42,16 @@ class _WordTokenizer:
         return self.vocab_size
 
     def __call__(self, text, add_special_tokens=True, truncation=False, padding=False, max_length=None, **kwargs):
-        ids = [2 + (i % 97) for i, _ in enumerate(text.split())]
-        if truncation and max_length is not None:
-            ids = ids[:max_length]
+        if not isinstance(text, str):
+            rows = [self._encode(one, truncation, max_length) for one in text]
+            return {"input_ids": rows, "attention_mask": [[1] * len(ids) for ids in rows]}
+        ids = self._encode(text, truncation, max_length)
         return {"input_ids": ids, "attention_mask": [1] * len(ids)}
+
+    @staticmethod
+    def _encode(text, truncation, max_length):
+        ids = [2 + (i % 97) for i, _ in enumerate(text.split())]
+        return ids[:max_length] if truncation and max_length is not None else ids
 
     def apply_chat_template(self, conversation, tokenize=False, add_generation_prompt=False, **kwargs):
         def text(content):
@@ -203,6 +209,23 @@ def test_text_batch_holds_the_kept_documents_at_the_stored_widths():
     emptied = process_batch({"text": ["", None]})
     assert emptied.num_rows == 0 and emptied.schema.equals(table.schema)
     assert process_batch({"body": ["a document under another column"]}).num_rows == 0
+
+
+def test_a_text_batch_is_one_tokenizer_call():
+    """Every kept document of a batch goes to the tokenizer together, and a batch with nothing to keep makes no call:
+    a tokenizer refuses an empty batch."""
+    calls = []
+
+    class _RecordingTokenizer(_WordTokenizer):
+        def __call__(self, text, **kwargs):
+            calls.append(text)
+            return super().__call__(text, **kwargs)
+
+    process_batch = build_text_batch_processor(_RecordingTokenizer(), max_length=16)
+
+    assert process_batch({"text": ["one two", "", "three"]}).column("input_ids").to_pylist() == [[2, 3, 7], [2, 7]]
+    assert process_batch({"text": ["", None]}).num_rows == 0
+    assert calls == [["one two", "three"]]
 
 
 @pytest.mark.parametrize(
