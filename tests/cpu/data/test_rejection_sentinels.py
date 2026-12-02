@@ -1,7 +1,10 @@
 #!/usr/bin/env python
 """Rejection sentinels keep Arrow types stable across map workers: an all-None or all-``[]`` row infers ``null`` or
 ``list<null>``, which raises ``TypeError`` against real ``list<int64>`` shards. :func:`build_rejection_row` and
-:func:`blank_conversation` carry real types; the VLM map pins its schema via ``features=``."""
+:func:`blank_conversation` carry real types; the VLM map pins its schema via ``features=``, and the text map emits
+typed batches that hold no rejected row."""
+
+import logging
 
 import pyarrow as pa
 import pytest
@@ -10,7 +13,8 @@ from datasets import Dataset
 from halo.configs.grpo_online import OnlineGRPOScriptArguments
 from halo.data.pipeline.coordinated_map import coordinated_map_and_filter
 from halo.data.pipeline.rejected_rows import blank_conversation, build_rejection_row, is_valid_example
-from halo.data.pipeline.text_rows import build_chat_row_processor
+from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_batch_processor
+from halo.data.preprocessed import tokenization
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import tokenize_dataset, tokenize_vlm_dataset
 from halo.data.turn_markers import resolve_eos_token_ids
@@ -163,8 +167,8 @@ def test_map_and_filter_survives_all_rejected_writer_batch():
 
 
 def test_tokenize_dataset_text_mode_survives_all_rejected_writer_batch():
-    """The same writer-batch shape through the preprocessing text path, where build_text_row_processor rejects empty
-    documents."""
+    """The same writer-batch shape through the preprocessing text path, whose batches leave empty documents out: a
+    worker's first batches are then empty tables."""
     dataset = Dataset.from_dict({"text": [""] * _NUM_REJECTED + ["a few real words here"] * _NUM_VALID})
     config = PreprocessingConfig(model_name_or_path="fake/model", mode="text", max_length=16, num_proc=2)
 
@@ -181,6 +185,59 @@ def test_tokenize_dataset_all_rejected_still_fails_loud():
     config = PreprocessingConfig(model_name_or_path="fake/model", mode="text", max_length=16, num_proc=1)
     with pytest.raises(ValueError, match="Every example in the 'train' split was dropped"):
         tokenize_dataset(dataset, _WordTokenizer(), config)
+
+
+def test_text_batch_holds_the_kept_documents_at_the_stored_widths():
+    """A text batch is the kept documents in order, each with its EOS and an all-ones mask, at the widths ``datasets``
+    infers for the same rows as Python lists. A batch with nothing to keep is an empty table of that schema."""
+    tokenizer = _WordTokenizer()
+    process_batch = build_text_batch_processor(tokenizer, max_length=16, truncate=False)
+    kept = ["one two three", "four", " ".join(["w"] * 40)]
+
+    table = process_batch({"text": [kept[0], "", None, kept[1], 7, kept[2]]})
+
+    expected = {"input_ids": [tokenizer(text)["input_ids"] + [tokenizer.eos_token_id] for text in kept]}
+    expected["attention_mask"] = [[1] * len(ids) for ids in expected["input_ids"]]
+    assert table.to_pydict() == expected
+    assert table.schema.types == Dataset.from_dict(expected).data.schema.types
+    emptied = process_batch({"text": ["", None]})
+    assert emptied.num_rows == 0 and emptied.schema.equals(table.schema)
+    assert process_batch({"body": ["a document under another column"]}).num_rows == 0
+
+
+@pytest.mark.parametrize(
+    ("truncate", "append_eos", "expected_ids"),
+    [
+        (True, True, [2, 3, 4, 7]),
+        (True, False, [2, 3, 4, 5]),
+        (False, True, [2, 3, 4, 5, 6, 7]),
+        (False, False, [2, 3, 4, 5, 6]),
+    ],
+)
+def test_text_batch_truncation_keeps_the_eos_slot(truncate, append_eos, expected_ids):
+    """A truncated document keeps its last slot for EOS; with ``truncate=False`` the overflow is left to packing."""
+    process_batch = build_text_batch_processor(
+        _WordTokenizer(), max_length=4, append_eos=append_eos, truncate=truncate
+    )
+    assert process_batch({"text": ["a b c d e"]}).column("input_ids").to_pylist() == [expected_ids]
+
+
+def test_text_mode_counts_its_dropped_rows_without_a_filter_pass(monkeypatch, caplog):
+    """Text batches hold no rejected row, so the stage reads the corpus once: no filter runs, and the dropped rows are
+    still counted, from the source's length."""
+
+    def refuse_filter(*args, **kwargs):
+        raise AssertionError("text-mode tokenization ran a filter over its rows")
+
+    monkeypatch.setattr(tokenization, "coordinated_filter", refuse_filter)
+    dataset = Dataset.from_dict({"text": ["one two", "", "three", "", ""]})
+    config = PreprocessingConfig(model_name_or_path="fake/model", mode="text", max_length=16, num_proc=1)
+
+    with caplog.at_level(logging.INFO, logger="halo.data.pipeline.rejected_rows"):
+        tokenized = tokenize_dataset(dataset, _WordTokenizer(), config)
+
+    assert tokenized[:] == {"input_ids": [[2, 3, 7], [2, 7]], "attention_mask": [[1, 1, 1], [1, 1]]}
+    assert "Filtered out 3/5 examples" in caplog.text
 
 
 def test_map_and_filter_survives_all_rejected_string_writer_batch():
