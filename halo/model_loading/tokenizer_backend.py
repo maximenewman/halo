@@ -4,6 +4,7 @@ encoding through gigatoken's Rust encoder after verifying on a probe set that bo
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
 if TYPE_CHECKING:
@@ -34,14 +35,14 @@ def _rebuild_proxy(tokenizer: Any) -> GigatokenTokenizerProxy:
     """Unpickle hook: recreate the proxy with the Rust backend dropped (rebuilt lazily)."""
     proxy = GigatokenTokenizerProxy.__new__(GigatokenTokenizerProxy)
     object.__setattr__(proxy, "_wrapped", tokenizer)
-    object.__setattr__(proxy, "_compat", None)
+    object.__setattr__(proxy, "_compat_pid", None)
     return proxy
 
 
 class GigatokenTokenizerProxy:
     """Stand-in for an HF tokenizer encoding via gigatoken. Only ``__call__`` reaches Rust; ``__class__`` reports the
-    wrapped type so ``isinstance`` checks behave. The backend is dropped on pickling and rebuilt lazily in map
-    workers."""
+    wrapped type so ``isinstance`` checks behave. A map worker builds its own backend at its first call: the pickle
+    drops it, and a forked worker does not use the one its parent built."""
 
     def __init__(self, tokenizer: PreTrainedTokenizer) -> None:
         if gigatoken is None:
@@ -51,10 +52,12 @@ class GigatokenTokenizerProxy:
             )
         object.__setattr__(self, "_wrapped", tokenizer)
         object.__setattr__(self, "_compat", gigatoken.Tokenizer(tokenizer).as_hf())
+        object.__setattr__(self, "_compat_pid", os.getpid())
 
     def __call__(self, text: Any = None, **kwargs: Any) -> Any:
-        if self._compat is None:
+        if self._compat_pid != os.getpid():
             object.__setattr__(self, "_compat", gigatoken.Tokenizer(self._wrapped).as_hf())
+            object.__setattr__(self, "_compat_pid", os.getpid())
         return self._compat(text, **kwargs)
 
     @property  # type: ignore[misc]
@@ -62,12 +65,12 @@ class GigatokenTokenizerProxy:
         return type(self._wrapped)
 
     def __getattr__(self, name: str) -> Any:
-        if name in ("_wrapped", "_compat"):
+        if name in ("_wrapped", "_compat", "_compat_pid"):
             raise AttributeError(name)
         return getattr(self._wrapped, name)
 
     def __setattr__(self, name: str, value: Any) -> None:
-        if name in ("_wrapped", "_compat"):
+        if name in ("_wrapped", "_compat", "_compat_pid"):
             object.__setattr__(self, name, value)
         else:
             setattr(self._wrapped, name, value)

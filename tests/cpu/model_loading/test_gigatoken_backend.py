@@ -2,6 +2,7 @@
 """The gigatoken tokenizer backend. Equivalence-probe tests drive a fake backend, so the guard is pinned without the
 optional extra."""
 
+import multiprocessing
 import pickle
 
 import numpy as np
@@ -179,16 +180,21 @@ def test_tokenize_dataset_backend_parity(mode):
     assert results["gigatoken"] == results["hf"], "the backends baked different columns"
 
 
+_PROBE = "A raw pretraining document. 🚀"
+
+
 class _FakeGigatoken:
     """``corrupt=None`` is a faithful backend."""
 
     def __init__(self, corrupt=None):
         self._corrupt = corrupt
+        self.built = 0
         outer = self
 
         class Tokenizer:
             def __init__(self, hf):
                 self._hf = hf
+                outer.built += 1
 
             def as_hf(self):
                 def _encode(text, **kwargs):
@@ -200,6 +206,25 @@ class _FakeGigatoken:
                 return _encode
 
         self.Tokenizer = Tokenizer
+
+
+def test_a_forked_process_builds_its_own_backend(monkeypatch):
+    """A forked map worker inherits the proxy unpickled, and the backend in it belongs to its parent."""
+    fake = _FakeGigatoken()
+    monkeypatch.setattr(tb, "gigatoken", fake)
+    tokenizer = load_cached_tokenizer(MODEL_NAME)
+    proxy = tb.GigatokenTokenizerProxy(tokenizer)
+    expected = tokenizer(_PROBE)["input_ids"]
+    assert list(proxy(_PROBE)["input_ids"]) == expected
+
+    fork = multiprocessing.get_context("fork")
+    built_in_child = fork.SimpleQueue()
+    child = fork.Process(target=lambda: built_in_child.put((list(proxy(_PROBE)["input_ids"]), fake.built)))
+    child.start()
+    child.join()
+    assert child.exitcode == 0
+    assert built_in_child.get() == (expected, 2)
+    assert fake.built == 1
 
 
 def test_a_faithful_backend_is_accepted_without_the_package(monkeypatch):
