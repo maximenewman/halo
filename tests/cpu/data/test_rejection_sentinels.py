@@ -205,6 +205,15 @@ def test_text_batch_holds_the_kept_documents_at_the_stored_widths():
     assert process_batch({"body": ["a document under another column"]}).num_rows == 0
 
 
+def test_a_document_without_tokens_makes_a_row_only_through_its_eos():
+    """Text the tokenizer reads as nothing leaves no row, unless an appended EOS gives it one token."""
+    batch = {"body": ["one two", "   ", "three"]}
+    bare = build_text_batch_processor(_WordTokenizer(), max_length=16, text_field="body", append_eos=False)
+    assert bare(batch).column("input_ids").to_pylist() == [[2, 3], [2]]
+    closed = build_text_batch_processor(_WordTokenizer(), max_length=16, text_field="body")
+    assert closed(batch).column("input_ids").to_pylist() == [[2, 3, 7], [7], [2, 7]]
+
+
 @pytest.mark.parametrize(
     ("truncate", "append_eos", "expected_ids"),
     [
