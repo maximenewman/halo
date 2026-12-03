@@ -265,12 +265,12 @@ A second run to an output exits before the input loads while another bakes it wi
 (the lock sits beside the scratch directory). Bakes of one output from hosts with different caches are not
 serialized.
 
-Each tokenize, filter, label and pack step writes a full copy of the corpus. A `--mode text` bake has no filter
-step: its tokenize map works a batch at a time and leaves a document without text out. The tool writes them to a
+Each tokenize, filter, label and pack step writes a full copy of the corpus. The tool writes them to a
 scratch directory under `HF_DATASETS_CACHE`, removed when the bake ends, so peak disk there is those
 copies, plus the baked dataset for an S3 or Hub output. The directory is named after `--output`, so a rerun to the same
-output first removes the copies a killed bake left there. Completion-only labels are stored at the integer
-width of `input_ids` (`int32`).
+output first removes the copies a killed bake left there. A `--mode text` bake has no filter step: its
+tokenize map works a batch at a time and leaves out a document without text or without tokens. Completion-only
+labels are stored at the integer width of `input_ids` (`int32`).
 
 A map's callable never travels with a worker task (`_PickledOnceCallable`,
 `halo/data/pipeline/coordinated_map.py`). A forked worker uses the callable it inherited, tokenizer included, and
