@@ -228,6 +228,15 @@ def test_a_text_batch_is_one_tokenizer_call():
     assert calls == [["one two", "three"]]
 
 
+def test_a_document_without_tokens_makes_a_row_only_through_its_eos():
+    """Text the tokenizer reads as nothing leaves no row, unless an appended EOS gives it one token."""
+    batch = {"body": ["one two", "   ", "three"]}
+    bare = build_text_batch_processor(_WordTokenizer(), max_length=16, text_field="body", append_eos=False)
+    assert bare(batch).column("input_ids").to_pylist() == [[2, 3], [2]]
+    closed = build_text_batch_processor(_WordTokenizer(), max_length=16, text_field="body")
+    assert closed(batch).column("input_ids").to_pylist() == [[2, 3, 7], [7], [2, 7]]
+
+
 @pytest.mark.parametrize(
     ("truncate", "append_eos", "expected_ids"),
     [
