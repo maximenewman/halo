@@ -5,7 +5,6 @@ import functools
 from collections.abc import Callable, Mapping
 from typing import Any
 
-import numpy as np
 import pyarrow as pa
 from transformers import PreTrainedTokenizer
 
@@ -31,9 +30,6 @@ _TEXT_RENDER_KNOBS = (
     "interleaved_thinking",
     *TEMPLATE_COLUMN_KNOBS,
 )
-
-# The widths ``datasets`` infers for these two columns from Python lists, which a table built here has to keep.
-_TEXT_BATCH_SCHEMA = pa.schema([("input_ids", pa.list_(pa.int32())), ("attention_mask", pa.list_(pa.int8()))])
 
 
 def text_render_kwargs(args) -> dict[str, Any]:
@@ -166,9 +162,8 @@ def build_text_batch_processor(
     truncate: bool = True,
 ) -> Callable[[Mapping[str, list]], pa.Table]:
     """Batch map for raw-text (pretraining) documents: a trailing EOS per document so packing keeps boundaries, and no
-    row for a document without text, so no filter follows the map. Each batch leaves as one Arrow table, which the
-    writer stores without walking a Python list per token. ``truncate=False`` when packing leaves the overflow to the
-    strategy (``bfd_split`` keeps it, ``bfd`` drops it)."""
+    row for a document without text or without tokens, so no filter follows the map. ``truncate=False`` when packing
+    leaves the overflow to the strategy (``bfd_split`` keeps it, ``bfd`` drops it)."""
     eos_id = tokenizer.eos_token_id
     add_eos = append_eos and eos_id is not None
     # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
@@ -184,10 +179,11 @@ def build_text_batch_processor(
                 ids = ids[:cap]
             if add_eos:
                 ids = ids + [eos_id]
-            documents.append(ids)
-        input_ids = pa.array(documents, type=_TEXT_BATCH_SCHEMA.field("input_ids").type)
-        ones = pa.array(np.ones(len(input_ids.values), dtype=np.int8))
-        attention_mask = pa.ListArray.from_arrays(input_ids.offsets, ones)
-        return pa.Table.from_arrays([input_ids, attention_mask], schema=_TEXT_BATCH_SCHEMA)
+            if ids:
+                documents.append(ids)
+        # The widths ``datasets`` infers for these two columns from Python lists.
+        input_ids = pa.array(documents, type=pa.list_(pa.int32()))
+        ones = pa.repeat(pa.scalar(1, pa.int8()), len(input_ids.values))
+        return pa.table({"input_ids": input_ids, "attention_mask": pa.ListArray.from_arrays(input_ids.offsets, ones)})
 
     return process_batch
