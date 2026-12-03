@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 import pyarrow as pa
-from transformers import PreTrainedTokenizer
+from transformers import PreTrainedTokenizer, TokenizersBackend
 
 from halo.data.chat_render import (
     render_chat_template,
@@ -23,6 +23,8 @@ from halo.data.conversation import (
 from halo.data.pipeline.rejected_rows import build_rejection_row
 from halo.models.introspection.context_window import is_bounded_length
 
+# The methods a tokenizer's call runs through. A class that overrides one may not encode as the backend alone does.
+_ENCODE_PATH = ("__call__", "_encode_plus")
 _TEXT_RENDER_KNOBS = (
     "conversation_field",
     "system_prompt",
@@ -154,6 +156,24 @@ def build_chat_row_processor(
     return process_row
 
 
+def _batch_encoder(tokenizer: PreTrainedTokenizer) -> Callable[[list[str]], list[list[int]]]:
+    """Each text's ids, with no special tokens and no truncation. A tokenizer on the stock ``tokenizers`` path encodes
+    through its backend's offset-free call: its own call also tracks every token's character span, which a text row
+    never reads. A class with its own call, the gigatoken proxy among them, keeps it."""
+    stock = all(getattr(type(tokenizer), name, None) is getattr(TokenizersBackend, name) for name in _ENCODE_PATH)
+    if not stock or not hasattr(tokenizer.backend_tokenizer, "encode_batch_fast"):
+        return lambda texts: tokenizer(texts, add_special_tokens=False, truncation=False)["input_ids"]
+
+    def encode(texts: list[str]) -> list[list[int]]:
+        # The tokenizer's own call sets its backend up before it encodes: no truncation, no padding, its splitting of
+        # special tokens. One such call on an empty text leaves the backend as a call on ``texts`` would.
+        tokenizer("", add_special_tokens=False, truncation=False)
+        encodings = tokenizer.backend_tokenizer.encode_batch_fast(texts, add_special_tokens=False)
+        return [encoding.ids for encoding in encodings]
+
+    return encode
+
+
 def build_text_batch_processor(
     tokenizer: PreTrainedTokenizer,
     max_length: int,
@@ -168,12 +188,13 @@ def build_text_batch_processor(
     add_eos = append_eos and eos_id is not None
     # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
     cap = max_length - 1 if add_eos else max_length
+    encode = _batch_encoder(tokenizer)
 
     def process_batch(batch: Mapping[str, list]) -> pa.Table:
         texts = [text for text in batch.get(text_field, ()) if isinstance(text, str) and text]
         # One call for the batch: a call per document runs the tokenizer's Python layer once per document. None for an
         # empty batch, which a tokenizer refuses.
-        encoded = tokenizer(texts, add_special_tokens=False, truncation=False)["input_ids"] if texts else ()
+        encoded = encode(texts) if texts else ()
         documents = []
         for ids in encoded:
             if truncate and len(ids) > cap:

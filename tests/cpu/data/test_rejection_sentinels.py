@@ -19,6 +19,8 @@ from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import tokenize_dataset, tokenize_vlm_dataset
 from halo.data.turn_markers import resolve_eos_token_ids
 from scripts.training.grpo.online import build_rlvr_row_fn
+from tests.common.models import QWEN3_0_6B
+from tests.common.tokenizers import load_cached_tokenizer
 from tests.common.vlm_fakes import FakeVLMProcessorBase
 
 
@@ -226,6 +228,59 @@ def test_a_text_batch_is_one_tokenizer_call():
     assert process_batch({"text": ["one two", "", "three"]}).column("input_ids").to_pylist() == [[2, 3, 7], [2, 7]]
     assert process_batch({"text": ["", None]}).num_rows == 0
     assert calls == [["one two", "three"]]
+
+
+class _RecordingBackend:
+    """A ``tokenizers`` backend that records the batches its offset-free call encodes."""
+
+    def __init__(self, backend):
+        object.__setattr__(self, "_backend", backend)
+        object.__setattr__(self, "fast_batches", [])
+
+    def __getattr__(self, name):
+        return getattr(self._backend, name)
+
+    def __setattr__(self, name, value):
+        setattr(self._backend, name, value)
+
+    def encode_batch_fast(self, texts, **kwargs):
+        self.fast_batches.append(list(texts))
+        return self._backend.encode_batch_fast(texts, **kwargs)
+
+
+def test_a_stock_tokenizer_encodes_a_text_batch_through_the_offset_free_call():
+    """A stock tokenizer's batch goes through its backend's offset-free call and comes back with the ids of the
+    tokenizer's own call, also when the backend was left truncating and padding, which that call undoes."""
+    tokenizer = load_cached_tokenizer(QWEN3_0_6B)
+    texts = ["A raw document.\n\nWith newlines. 🚀", "<|im_start|>user\nhi<|im_end|>", "word " * 600]
+    expected = [ids + [tokenizer.eos_token_id] for ids in tokenizer(texts, add_special_tokens=False)["input_ids"]]
+    backend = _RecordingBackend(tokenizer.backend_tokenizer)
+    tokenizer._tokenizer = backend
+    backend.enable_truncation(max_length=4)
+    backend.enable_padding(length=8)
+
+    process_batch = build_text_batch_processor(tokenizer, max_length=4096, truncate=False)
+
+    assert process_batch({"text": texts}).column("input_ids").to_pylist() == expected
+    assert backend.fast_batches == [texts]
+
+
+def test_a_tokenizer_with_its_own_call_encodes_its_text_batches_itself():
+    """A class that overrides the tokenizer call may not encode as its backend alone does, so its batches go through
+    that call."""
+    tokenizer = load_cached_tokenizer(QWEN3_0_6B)
+    calls = []
+
+    class _OwnCall(type(tokenizer)):
+        def __call__(self, text=None, **kwargs):
+            calls.append(text)
+            return super().__call__(text, **kwargs)
+
+    tokenizer.__class__ = _OwnCall
+    process_batch = build_text_batch_processor(tokenizer, max_length=4096)
+
+    assert process_batch({"text": ["one", "two"]}).num_rows == 2
+    assert calls == [["one", "two"]]
 
 
 def test_a_document_without_tokens_makes_a_row_only_through_its_eos():
