@@ -1,16 +1,18 @@
 """Rank-coordinated dataset map, filter, whole-dataset transform and pack: the load rank runs each operation to a
 deterministic cache file and the others load it back. Set ``HF_DATASETS_CACHE`` to a directory all ranks share."""
 
+import collections
 import contextlib
 import functools
 import inspect
+import itertools
 import logging
 import os
 import shutil
 import types
 import uuid
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 import datasets
@@ -20,6 +22,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from datasets import Dataset, DatasetDict, load_from_disk
 from datasets import fingerprint as hf_fingerprint
+from datasets.arrow_writer import ArrowWriter
+from datasets.utils import tqdm as hf_tqdm
 from multiprocess.reduction import ForkingPickler
 from trl.data_utils import _pack_bfd, _pack_wrapped
 
@@ -48,6 +52,17 @@ _live_map_callables: weakref.WeakValueDictionary = weakref.WeakValueDictionary()
 
 # The rows TRL's ``pack_dataset`` packs as one unit: its batched map leaves ``batch_size`` at the datasets default.
 _PACK_BATCH_ROWS = inspect.signature(Dataset.map).parameters["batch_size"].default
+
+# The rows of one task of :func:`coordinated_queued_map`. The workers end within one task of each other, and a task
+# pays one trip through the pool's pipes.
+_QUEUED_BATCH_ROWS = 250
+
+# The batches per worker :func:`coordinated_queued_map` hands its pool past the one it waits for: the tables the mapping
+# process can hold while one batch is slow.
+_QUEUED_BATCHES_AHEAD = 4
+
+# In a worker of :func:`coordinated_queued_map`: the callable its pool maps batches with.
+_queued_batch_fn: Callable | None = None
 
 
 def _pack_wrapped_with_document_lengths(examples: pa.Table, seq_length: int) -> pa.Table:
@@ -438,6 +453,109 @@ def coordinated_map_and_filter(
 
     report_rejected_rows(original_size, dataset_total_size(filtered), f"processing (checked via {filter_field})")
     return filtered
+
+
+def _serve_queued_batches(batch_fn: Callable) -> None:
+    global _queued_batch_fn
+    _queued_batch_fn = batch_fn
+    # As ``Dataset.map`` sets for its workers: each is one of ``num_proc``, and starts no thread pool of its own.
+    os.environ["TOKENIZERS_PARALLELISM"] = "false"
+
+
+def _map_queued_batch(start: int, stop: int) -> pa.Table:
+    return _queued_batch_fn(start, stop)
+
+
+def _queued_tables(pool: Any, bounds: list[tuple[int, int]]) -> Iterator[pa.Table]:
+    """Each batch's table in row order, mapped by ``pool``. Raises once a worker has died: the pool replaces it and
+    would wait for the batch it held without end."""
+    workers = {worker.pid for worker in pool._pool}
+    waiting, ahead = iter(bounds), collections.deque()
+    while True:
+        room = len(workers) * _QUEUED_BATCHES_AHEAD - len(ahead)
+        ahead.extend(pool.apply_async(_map_queued_batch, span) for span in itertools.islice(waiting, room))
+        if not ahead:
+            return
+        batch = ahead.popleft()
+        while not batch.ready():
+            batch.wait(0.05)
+            if {worker.pid for worker in pool._pool} != workers:
+                raise RuntimeError(
+                    "A worker of a dataset map died before it returned its batch, most often killed for memory. "
+                    "Map with fewer workers, or with num_proc=1 to see the failure in this process."
+                )
+        yield batch.get()
+
+
+def _write_arrow_file(tables: Iterable[pa.Table], path: str) -> None:
+    """``tables`` as one Arrow file at ``path``, which exists only once it is whole."""
+    staging = f"{path}.{uuid.uuid4().hex}.incomplete"
+    writer = ArrowWriter(path=staging)
+    try:
+        for table in tables:
+            writer.write_table(table)
+        writer.finalize()
+        os.replace(staging, path)
+    except BaseException:
+        writer.close()
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(staging)
+        raise
+
+
+def coordinated_queued_map(
+    dataset: Dataset,
+    batch_fn: Callable[[Any], pa.Table],
+    desc: str | None = None,
+    num_proc: int = DATASET_NUM_PROC,
+    cache_key_extras: dict | None = None,
+) -> Dataset:
+    """COLLECTIVE: a batched map from rows to Arrow tables that keeps no input column, its workers taking batches
+    from one queue. ``Dataset.map`` hands each worker one contiguous shard and returns with the slowest of them; here
+    a free worker takes the next batch, so the workers end together whatever a stretch of the rows costs. The tables
+    return in row order and this process writes them to one cache file. ``batch_fn`` must give the same rows however
+    they are batched. An empty dataset maps through :func:`coordinated_map`."""
+    map_kwargs = {"batched": True, "batch_size": _QUEUED_BATCH_ROWS, "remove_columns": list(dataset.column_names)}
+    if not len(dataset):
+        return coordinated_map(dataset, batch_fn, desc, num_proc, cache_key_extras, **map_kwargs)
+    operation_name = f"map operation ({desc})" if desc else "map operation"
+    reject_self_capturing_fn(batch_fn, num_proc, operation_name)
+    # A column leaves Arrow when ``batch_fn`` asks for it, as in ``Dataset.map``.
+    rows = dataset.with_format(None, lazy=True)
+    bounds = [
+        (start, min(start + _QUEUED_BATCH_ROWS, len(dataset))) for start in range(0, len(dataset), _QUEUED_BATCH_ROWS)
+    ]
+
+    def map_batch(start: int, stop: int) -> pa.Table:
+        return batch_fn(rows[start:stop])
+
+    def counted(tables: Iterable[pa.Table], workers: int | None) -> Iterator[pa.Table]:
+        label = f"{desc or 'Map'} (num_proc={workers})" if workers else desc or "Map"
+        with hf_tqdm(total=len(dataset), unit=" examples", desc=label) as progress:
+            for (start, stop), table in zip(bounds, tables, strict=True):
+                progress.update(stop - start)
+                yield table
+
+    def map_rows(*, num_proc: int | None, cache_file_name: str, load_from_cache_file: bool) -> Dataset:
+        if not (load_from_cache_file and os.path.exists(cache_file_name)):
+            if num_proc is None:
+                _write_arrow_file(counted((map_batch(*span) for span in bounds), None), cache_file_name)
+            else:
+                served = _PickledOnceCallable(map_batch, None, cache_file_name)
+                with multiprocess.Pool(num_proc, _serve_queued_batches, (served,)) as pool:
+                    _write_arrow_file(counted(_queued_tables(pool, bounds), num_proc), cache_file_name)
+        # The file names its own features.
+        info = dataset.info.copy()
+        info.features = None
+        return Dataset.from_file(cache_file_name, info=info, split=dataset.split)
+
+    return coordinated_dataset_operation(
+        map_rows,
+        dataset=dataset,
+        operation_name=operation_name,
+        num_proc=num_proc,
+        cache_file_name=map_cache_file_name("map", batch_fn, dataset, desc, map_kwargs, cache_key_extras),
+    )
 
 
 def _pack_batches(batch_starts: pa.Table, rows: Dataset, seq_length: int, strategy: str) -> pa.Table:
