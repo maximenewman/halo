@@ -68,16 +68,18 @@ def _arrow(dataset: Dataset) -> pa.Table:
     return dataset.with_format("arrow")[:]
 
 
-def _single_process_map() -> Dataset:
+def _single_process_map(rows: Dataset = _ROWS) -> Dataset:
     return coordinated_map(
-        _ROWS, _odd_squares, desc="reference", num_proc=1, batched=True, remove_columns=_ROWS.column_names
+        rows, _odd_squares, desc="reference", num_proc=1, batched=True, remove_columns=rows.column_names
     )
 
 
 @pytest.mark.parametrize("num_proc", [1, _WORKERS])
-def test_the_rows_are_those_of_a_dataset_map_in_row_order(num_proc):
-    queued = coordinated_queued_map(_ROWS, _odd_squares, desc="odd squares", num_proc=num_proc)
-    reference = _single_process_map()
+@pytest.mark.parametrize("shuffled", [False, True], ids=["rows-in-file-order", "rows-behind-an-index"])
+def test_the_rows_are_those_of_a_dataset_map_in_row_order(num_proc, shuffled):
+    rows = _ROWS.shuffle(seed=0) if shuffled else _ROWS
+    queued = coordinated_queued_map(rows, _odd_squares, desc="odd squares", num_proc=num_proc)
+    reference = _single_process_map(rows)
     assert _arrow(queued) == _arrow(reference)
     assert queued.features == reference.features
 
@@ -145,6 +147,15 @@ def test_the_pool_never_holds_more_batches_than_its_workers_may_map_ahead(monkey
     bounds = [(start, start + 1) for start in range(100)]
     assert list(coordination._queued_tables(pool, bounds)) == bounds
     assert pool.most_out == 3 * coordination._QUEUED_BATCHES_AHEAD
+
+
+def test_a_dataset_of_one_batch_forks_no_pool(monkeypatch):
+    def no_pool(*args, **kwargs):
+        raise AssertionError("a pool was started for one batch")
+
+    monkeypatch.setattr(coordination.multiprocess, "Pool", no_pool)
+    mapped = coordinated_queued_map(_ROWS.select(range(100)), _odd_squares, desc="one batch", num_proc=_WORKERS)
+    assert _arrow(mapped).column("y").to_pylist() == [x * x for x in range(100) if x % 2]
 
 
 def test_an_empty_dataset_maps_to_no_rows():

@@ -529,21 +529,23 @@ def coordinated_queued_map(
     def map_batch(start: int, stop: int) -> pa.Table:
         return batch_fn(rows[start:stop])
 
-    def counted(tables: Iterable[pa.Table], workers: int | None) -> Iterator[pa.Table]:
-        label = f"{desc or 'Map'} (num_proc={workers})" if workers else desc or "Map"
+    def counted(tables: Iterable[pa.Table], workers: int) -> Iterator[pa.Table]:
+        label = (desc or "Map") + (f" (num_proc={workers})" if workers > 1 else "")
         with hf_tqdm(total=len(dataset), unit=" examples", desc=label) as progress:
             for (start, stop), table in zip(bounds, tables, strict=True):
                 progress.update(stop - start)
                 yield table
 
     def map_rows(*, num_proc: int | None, cache_file_name: str, load_from_cache_file: bool) -> Dataset:
+        # No more workers than batches: a split of a few rows forks no pool.
+        workers = min(num_proc or 1, len(bounds))
         if not (load_from_cache_file and os.path.exists(cache_file_name)):
-            if num_proc is None:
-                _write_arrow_file(counted((map_batch(*span) for span in bounds), None), cache_file_name)
+            if workers == 1:
+                _write_arrow_file(counted((map_batch(*span) for span in bounds), workers), cache_file_name)
             else:
                 served = _PickledOnceCallable(map_batch, None, cache_file_name)
-                with multiprocess.Pool(num_proc, _serve_queued_batches, (served,)) as pool:
-                    _write_arrow_file(counted(_queued_tables(pool, bounds), num_proc), cache_file_name)
+                with multiprocess.Pool(workers, _serve_queued_batches, (served,)) as pool:
+                    _write_arrow_file(counted(_queued_tables(pool, bounds), workers), cache_file_name)
         # The file names its own features.
         info = dataset.info.copy()
         info.features = None
