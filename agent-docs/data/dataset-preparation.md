@@ -271,8 +271,9 @@ copies, plus the baked dataset for an S3 or Hub output. The directory is named a
 output first removes the copies a killed bake left there. A `--mode text` bake has no filter step: its
 tokenize map works a batch at a time and leaves out a document without text or without tokens. Its workers take
 batches from one queue (`coordinated_queued_map`), 250 rows each until the last stretch, where they shrink to as few
-as 16, so the workers end together whatever a stretch of the corpus costs, and the mapping process writes the batches
-to one file in row order. A tokenizer on the
+as 16, so the workers end together whatever a stretch of the corpus costs. Each worker hands its batch back as an
+Arrow file under the temp directory rather than through the pool's pipe, which would pickle it, and the mapping
+process maps those files and writes the batches to one file in row order. A tokenizer on the
 stock `tokenizers` path encodes each batch through its backend's offset-free call (`encode_batch_fast`), which gives
 the same ids without tracking a character span per token. Completion-only labels are stored at the integer width of
 `input_ids` (`int32`).
