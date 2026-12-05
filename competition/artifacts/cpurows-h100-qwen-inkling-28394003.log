@@ -1,0 +1,213 @@
+== host ==
+rg32001
+Wed Dec  2 10:22:03 PM EST 2026
+CPU(s):                                  64
+Model name:                              Intel(R) Xeon(R) Gold 6448Y
+Thread(s) per core:                      1
+CPU(s) scaling MHz:                      85%
+NUMA node(s):                            4
+cpus this job may use: 16 | load average: 4.85 5.41 5.60 | node-local free: 3.3T
+################ x/opt-hf/queue-map | measured checkout: ebd3ace6 Hook the queued map where a test stops a raw-text bake at its tokenization pass | base: db5cca3f2f529557a50dc9c76d116469dfbbdb32 | load average: 4.81 5.38 5.58
+================ x/opt-hf/queue-map | qwen3-4b-tokenization-cpu16 ================
+INFO:    squashfuse_ll mount took an unexpectedly long time: 3.325s
+[compare] scratch root /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map (from --root)
+[compare] qwen3-4b-tokenization-cpu16: 10 measured launches and 2 discarded warm-up launches, each a cold tokenization run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 1538.39it/s]
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/warm-up-head
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/warm-up-base
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/base-1
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/head-1
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/head-2
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/base-2
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/base-3
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/head-3
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/head-4
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/base-4
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/base-5
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/sample/head-5
+qwen3-4b-tokenization-cpu16: base db5cca3f2f52, head ebd3ace66f90
+CPU only: 16 map workers on CPUs 46-61
+point                   base text-tokens/s  head text-tokens/s  speedup  checks
+whole sample                   3,814,293.9         8,060,119.0    2.113  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 2.113 (+111.3%, 1 points outside noise)
+[compare] wrote /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-tokenization-cpu16/result.json
+run exit code: 0
+qwen3-4b-tokenization-cpu16: base db5cca3f2f52, head ebd3ace66f90
+CPU only: 16 map workers on CPUs 46-61
+point                   base text-tokens/s  head text-tokens/s  speedup  checks
+whole sample                   3,814,293.9         8,060,119.0    2.113  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 2.113 (+111.3%, 1 points outside noise)
+
+result:
+  metric: text-tokens per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: text-tokens/s
+  repeats: 5
+  baseline: 3814293.9
+  value: 8060119.0
+  conditions: 'reference row qwen3-4b-tokenization-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers
+    on CPUs 46-61, a cold run of the whole sample per launch, one discarded warm-up launch per side, 5 interleaved repeats
+    per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 2.1131 (+111.31%): the geometric mean of the speedups of
+    the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat:
+    inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head''s
+    warm-up launch: whole sample 45.0/30.6, 89.9. Seconds the head''s median saves in the clock and from launch to exit: whole
+    sample 14.4/14.4. The head''s warm-up launch in the clock over its measured median: whole sample 1.02. CPU seconds in
+    the clock per pinned CPU and second, the median base/head: whole sample 0.76/0.83 by process tree, -/- by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 3814293.9
+    value: 8060119.0
+
+report exit code: 0
+================ x/opt-hf/queue-map | qwen3-4b-data-processing-cpu16 ================
+[compare] scratch root /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map (from --root)
+[compare] qwen3-4b-data-processing-cpu16: 10 measured launches and 2 discarded warm-up launches, each a cold data-processing run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 2088.35it/s]
+[compare] qwen3-4b-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/warm-up-head
+[compare] qwen3-4b-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/warm-up-base
+[compare] qwen3-4b-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/base-1
+[compare] qwen3-4b-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/head-1
+[compare] qwen3-4b-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/head-2
+[compare] qwen3-4b-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/base-2
+[compare] qwen3-4b-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/base-3
+[compare] qwen3-4b-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/head-3
+[compare] qwen3-4b-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/head-4
+[compare] qwen3-4b-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/base-4
+[compare] qwen3-4b-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/base-5
+[compare] qwen3-4b-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/sample/head-5
+qwen3-4b-data-processing-cpu16: base db5cca3f2f52, head ebd3ace66f90
+CPU only: 16 map workers on CPUs 46-61
+point                          base rows/s         head rows/s  speedup  checks
+whole sample                       3,526.8             7,079.1    2.007  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 2.007 (+100.7%, 1 points outside noise)
+[compare] wrote /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/qwen3-4b-data-processing-cpu16/result.json
+run exit code: 0
+qwen3-4b-data-processing-cpu16: base db5cca3f2f52, head ebd3ace66f90
+CPU only: 16 map workers on CPUs 46-61
+point                          base rows/s         head rows/s  speedup  checks
+whole sample                       3,526.8             7,079.1    2.007  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 2.007 (+100.7%, 1 points outside noise)
+
+result:
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  repeats: 5
+  baseline: 3526.8
+  value: 7079.1
+  conditions: 'reference row qwen3-4b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers
+    on CPUs 46-61, a cold run of the whole sample per launch, one discarded warm-up launch per side, 5 interleaved repeats
+    per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 2.0072 (+100.72%): the geometric mean of the speedups of
+    the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat:
+    inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head''s
+    warm-up launch: whole sample 45.7/31.2, 35.1. Seconds the head''s median saves in the clock and from launch to exit: whole
+    sample 14.2/14.5. The head''s warm-up launch in the clock over its measured median: whole sample 1.02. CPU seconds in
+    the clock per pinned CPU and second, the median base/head: whole sample 0.73/0.78 by process tree, -/- by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 3526.8
+    value: 7079.1
+
+report exit code: 0
+================ x/opt-hf/queue-map | inkling2-small-tokenization-cpu16 ================
+[compare] scratch root /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map (from --root)
+[compare] inkling2-small-tokenization-cpu16: 10 measured launches and 2 discarded warm-up launches, each a cold tokenization run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.
+Fetching 10 files:   0%|          | 0/10 [00:00<?, ?it/s]Fetching 10 files: 100%|██████████| 10/10 [00:00<00:00, 483.65it/s]
+[compare] inkling2-small-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/warm-up-head
+[compare] inkling2-small-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/warm-up-base
+[compare] inkling2-small-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/base-1
+[compare] inkling2-small-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/head-1
+[compare] inkling2-small-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/head-2
+[compare] inkling2-small-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/base-2
+[compare] inkling2-small-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/base-3
+[compare] inkling2-small-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/head-3
+[compare] inkling2-small-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/head-4
+[compare] inkling2-small-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/base-4
+[compare] inkling2-small-tokenization-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/base-5
+[compare] inkling2-small-tokenization-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/sample/head-5
+inkling2-small-tokenization-cpu16: base db5cca3f2f52, head ebd3ace66f90
+CPU only: 16 map workers on CPUs 46-61
+point                   base text-tokens/s  head text-tokens/s  speedup  checks
+whole sample                   4,296,013.2         8,257,727.6    1.922  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 1.922 (+92.2%, 1 points outside noise)
+[compare] wrote /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-tokenization-cpu16/result.json
+run exit code: 0
+inkling2-small-tokenization-cpu16: base db5cca3f2f52, head ebd3ace66f90
+CPU only: 16 map workers on CPUs 46-61
+point                   base text-tokens/s  head text-tokens/s  speedup  checks
+whole sample                   4,296,013.2         8,257,727.6    1.922  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 1.922 (+92.2%, 1 points outside noise)
+
+result:
+  metric: text-tokens per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: text-tokens/s
+  repeats: 5
+  baseline: 4296013.2
+  value: 8257727.6
+  conditions: 'reference row inkling2-small-tokenization-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
+    workers on CPUs 46-61, a cold run of the whole sample per launch, one discarded warm-up launch per side, 5 interleaved
+    repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 1.9222 (+92.22%): the geometric mean of the speedups
+    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
+    repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
+    head''s warm-up launch: whole sample 43.7/31.3, 35.2. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 12.3/12.4. The head''s warm-up launch in the clock over its measured median: whole sample 1.00. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.77/0.82 by process tree, -/- by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 4296013.2
+    value: 8257727.6
+
+report exit code: 0
+================ x/opt-hf/queue-map | inkling2-small-data-processing-cpu16 ================
+[compare] scratch root /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map (from --root)
+[compare] inkling2-small-data-processing-cpu16: 10 measured launches and 2 discarded warm-up launches, each a cold data-processing run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.
+Fetching 10 files:   0%|          | 0/10 [00:00<?, ?it/s]Fetching 10 files: 100%|██████████| 10/10 [00:00<00:00, 2345.41it/s]
+[compare] inkling2-small-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/warm-up-head
+[compare] inkling2-small-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/warm-up-base
+[compare] inkling2-small-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/base-1
+[compare] inkling2-small-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/head-1
+[compare] inkling2-small-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/head-2
+[compare] inkling2-small-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/base-2
+[compare] inkling2-small-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/base-3
+[compare] inkling2-small-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/head-3
+[compare] inkling2-small-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/head-4
+[compare] inkling2-small-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/base-4
+[compare] inkling2-small-data-processing-cpu16 whole sample base in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/base-5
+[compare] inkling2-small-data-processing-cpu16 whole sample head in /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/sample/head-5
+inkling2-small-data-processing-cpu16: base db5cca3f2f52, head ebd3ace66f90
+CPU only: 16 map workers on CPUs 46-61
+point                          base rows/s         head rows/s  speedup  checks
+whole sample                       3,751.5             6,801.8    1.813  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 1.813 (+81.3%, 1 points outside noise)
+[compare] wrote /localscratch/nmaxime.28394003.0/reference-x-opt-hf-queue-map/results/inkling2-small-data-processing-cpu16/result.json
+run exit code: 0
+inkling2-small-data-processing-cpu16: base db5cca3f2f52, head ebd3ace66f90
+CPU only: 16 map workers on CPUs 46-61
+point                          base rows/s         head rows/s  speedup  checks
+whole sample                       3,751.5             6,801.8    1.813  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 1.813 (+81.3%, 1 points outside noise)
+
+result:
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  repeats: 5
+  baseline: 3751.5
+  value: 6801.8
+  conditions: 'reference row inkling2-small-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
+    workers on CPUs 46-61, a cold run of the whole sample per launch, one discarded warm-up launch per side, 5 interleaved
+    repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 1.8131 (+81.31%): the geometric mean of the speedups
+    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
+    repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
+    head''s warm-up launch: whole sample 44.7/32.7, 36.3. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 11.9/12.0. The head''s warm-up launch in the clock over its measured median: whole sample 1.00. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.74/0.77 by process tree, -/- by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 3751.5
+    value: 6801.8
+
+report exit code: 0
+total 238675
+drwxr-x---.  2 nmaxime nmaxime     25600 Dec  2 23:02 .
+drwxr-x---. 16 nmaxime nmaxime     25600 Dec  2 22:38 ..
+-rw-r-----.  1 nmaxime nmaxime 257828751 Dec  2 23:02 results.tgz
+Wed Dec  2 11:02:56 PM EST 2026
+CPUROWS_DONE
