@@ -6,7 +6,7 @@ update this file in the same commit as the manifest, and state no number here th
 ## Track
 
 - Track: opt-hf
-- Model: Qwen/Qwen3-4B
+- Model: Qwen/Qwen3-4B-Instruct-2507
 - Category (optimization tracks): tokenization
 - Reference row (optimization tracks): qwen3-4b-tokenization-cpu16
 - Best-use tracks: none
