@@ -9,6 +9,7 @@ import itertools
 import logging
 import os
 import shutil
+import tempfile
 import threading
 import types
 import uuid
@@ -45,9 +46,11 @@ from halo.runtime.ranks import get_global_rank, get_local_world_size, is_local_m
 
 logger = logging.getLogger(__name__)
 
-# The rows of one task of :func:`coordinated_queued_map`. The workers end within one task of each other, and a task
-# pays one trip through the pool's pipes.
+# The most rows of one task of :func:`coordinated_queued_map`. A task pays one trip through the pool's pipes.
 _QUEUED_BATCH_ROWS = 250
+
+# The fewest rows of one task of :func:`coordinated_queued_map`, whose tasks shrink over the last stretch of rows.
+_QUEUED_TAIL_ROWS = 16
 
 # The batches per worker that :func:`coordinated_queued_map` lets its pool hold unwritten: the tables the mapping
 # process may have to keep while one batch is slow.
@@ -470,18 +473,31 @@ def _serve_queued_batches(batch_fn: Callable) -> None:
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 
-def _map_queued_batch(start: int) -> pa.Table:
-    return _queued_batch_fn(start)
+def _map_queued_batch(bounds: tuple[int, int]) -> Any:
+    return _queued_batch_fn(bounds)
 
 
-def _queued_tables(pool: Any, starts: Iterable[int]) -> Iterator[pa.Table]:
-    """Each batch's table in row order, mapped by ``pool``. Raises once the pool can return no further batch: it
-    replaces a dead worker and would wait without end for the batch that worker held."""
+def _queued_batch_bounds(rows: int, workers: int) -> list[tuple[int, int]]:
+    """The ``(start, stop)`` rows of each task, in row order: ``_QUEUED_BATCH_ROWS`` rows, and once fewer than two
+    full tasks a worker are left, a ``2 * workers``-th of the rows left, no fewer than ``_QUEUED_TAIL_ROWS``. The
+    workers then end within one small task of each other, not within one full task."""
+    bounds, start = [], 0
+    while start < rows:
+        share = -(-(rows - start) // (2 * workers))
+        stop = min(rows, start + min(_QUEUED_BATCH_ROWS, max(_QUEUED_TAIL_ROWS, share)))
+        bounds.append((start, stop))
+        start = stop
+    return bounds
+
+
+def _queued_results(pool: Any, tasks: Iterable[Any]) -> Iterator[Any]:
+    """Each task's result in order, mapped by ``pool``. Raises once the pool can return no further batch: it replaces
+    a dead worker and would wait without end for the batch that worker held."""
     workers = {worker.pid for worker in pool._pool}
-    waiting, ahead = iter(starts), collections.deque()
+    waiting, ahead = iter(tasks), collections.deque()
     while True:
         room = len(workers) * _QUEUED_BATCHES_AHEAD - len(ahead)
-        ahead.extend(pool.apply_async(_map_queued_batch, (start,)) for start in itertools.islice(waiting, room))
+        ahead.extend(pool.apply_async(_map_queued_batch, (task,)) for task in itertools.islice(waiting, room))
         if not ahead:
             return
         batch = ahead.popleft()
@@ -514,6 +530,23 @@ def _stop_pool(pool: Any) -> None:
     for worker in pool._pool:
         if worker.is_alive():
             worker.kill()
+
+
+def _write_batch_file(table: pa.Table, path: str) -> str:
+    """``table`` as an Arrow stream at ``path``, the path a pool worker hands back in its place: a table returned
+    through the pool's pipe is pickled by the worker and rebuilt by the mapping process, a copy on each side."""
+    with pa.OSFile(path, "wb") as sink, pa.ipc.new_stream(sink, table.schema) as writer:
+        writer.write_table(table)
+    return path
+
+
+def _read_batch_file(path: str) -> pa.Table:
+    """The table :func:`_write_batch_file` left at ``path``, mapped rather than read, and the file removed: its pages
+    stay mapped until the table is freed."""
+    with pa.memory_map(path) as source:
+        table = pa.ipc.open_stream(source).read_all()
+    os.remove(path)
+    return table
 
 
 def _write_arrow_file(tables: Iterable[pa.Table], path: str) -> None:
@@ -551,29 +584,39 @@ def _map_from_one_queue(
         # unformatted input leaves Arrow only when ``batch_fn`` asks for it.
         lazy = {} if source_format["type"] else {"lazy": True}
         rows = dataset.with_format(source_format["type"], **source_format["format_kwargs"], **lazy)
-        starts = range(0, len(dataset), _QUEUED_BATCH_ROWS)
 
-        def map_batch(start: int) -> pa.Table:
-            return batch_fn(rows[start : start + _QUEUED_BATCH_ROWS])
+        def map_batch(bounds: tuple[int, int]) -> pa.Table:
+            start, stop = bounds
+            return batch_fn(rows[start:stop])
 
-        # No more workers than batches: a split of a few rows forks no pool.
-        workers = min(num_proc or 1, len(starts))
+        # No more workers than full batches: a split of a few rows forks no pool.
+        workers = min(num_proc or 1, -(-len(dataset) // _QUEUED_BATCH_ROWS))
+        batches = _queued_batch_bounds(len(dataset), workers)
         label = (desc or "Map") + (f" (num_proc={workers})" if workers > 1 else "")
         with hf_tqdm(total=len(dataset), unit=" examples", desc=label) as progress:
 
             def counted(tables: Iterable[pa.Table]) -> Iterator[pa.Table]:
-                for start, table in zip(starts, tables, strict=True):
-                    progress.update(min(_QUEUED_BATCH_ROWS, len(dataset) - start))
+                for (start, stop), table in zip(batches, tables, strict=True):
+                    progress.update(stop - start)
                     yield table
 
             if workers == 1:
-                _write_arrow_file(counted(map(map_batch, starts)), cache_file_name)
+                _write_arrow_file(counted(map(map_batch, batches)), cache_file_name)
             else:
-                pool = multiprocess.Pool(workers, _serve_queued_batches, (map_batch,))
+                # Under the temp directory, which stays on the node: a cache directory on a shared filesystem would
+                # send every batch over the network twice.
+                staging = tempfile.mkdtemp(prefix="halo-queued-map-")
+
+                def map_batch_to_file(bounds: tuple[int, int]) -> str:
+                    return _write_batch_file(map_batch(bounds), os.path.join(staging, f"{bounds[0]}.arrow"))
+
+                pool = multiprocess.Pool(workers, _serve_queued_batches, (map_batch_to_file,))
                 try:
-                    _write_arrow_file(counted(_queued_tables(pool, starts)), cache_file_name)
+                    tables = map(_read_batch_file, _queued_results(pool, batches))
+                    _write_arrow_file(counted(tables), cache_file_name)
                 finally:
                     _stop_pool(pool)
+                    shutil.rmtree(staging, ignore_errors=True)  # never in place of the map's own error
     # The file names its own features.
     info = dataset.info.copy()
     info.features = None
