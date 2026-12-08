@@ -1,4 +1,4 @@
-"""The preparation tool loads its tokenizer with Python's cyclic garbage collector held off. Qwen2's BPE class is rebuilt
+"""The preparation tool builds its tokenizer with Python's cyclic garbage collector held off. Qwen2's BPE class is rebuilt
 from its ``tokenizer.json`` parsed into Python, and the young collections would promote the merge lists until a full
 collection over the whole heap runs mid-load."""
 
@@ -7,16 +7,17 @@ import os
 
 import pytest
 from huggingface_hub import try_to_load_from_cache
+from transformers import AutoTokenizer
 
+from halo.data.preprocessed import prepare_dataset_tool
 from halo.data.preprocessed.metadata import PreprocessingConfig
-from halo.data.preprocessed.prepare_dataset_tool import load_tokenizer
 from halo.model_loading.tokenizer_setup import paused_garbage_collector
 from tests.common.tokenizers import skip_uncached
 
 _REFERENCE = "Qwen/Qwen3-0.6B"
 
 
-def test_the_tokenizer_load_runs_no_collection():
+def test_the_tokenizer_builds_with_no_collection(monkeypatch):
     tokenizer_file = try_to_load_from_cache(_REFERENCE, "tokenizer.json")
     if not isinstance(tokenizer_file, str):
         skip_uncached(_REFERENCE, "tokenizer")
@@ -28,16 +29,21 @@ def test_the_tokenizer_load_runs_no_collection():
         if phase == "start":
             generations.append(info["generation"])
 
+    # Recorded over the build alone: once the collector is back on, one young collection of what the build left is due.
+    class RecordedBuild:
+        @staticmethod
+        def from_pretrained(*args, **kwargs):
+            gc.callbacks.append(record)
+            try:
+                return AutoTokenizer.from_pretrained(*args, **kwargs)
+            finally:
+                gc.callbacks.remove(record)
+
+    monkeypatch.setattr(prepare_dataset_tool, "AutoTokenizer", RecordedBuild)
     assert gc.isenabled()
-    gc.callbacks.append(record)
-    try:
-        tokenizer = load_tokenizer(config)
-    finally:
-        gc.callbacks.remove(record)
-    assert len(tokenizer) > 150_000, "the load must parse Qwen3's full BPE vocabulary and merges"
-    assert generations == [], (
-        f"{len(generations)} collections ran during the load, {generations.count(2)} of them full"
-    )
+    tokenizer = prepare_dataset_tool.load_tokenizer(config)
+    assert len(tokenizer) > 150_000, "the build must parse Qwen3's full BPE vocabulary and merges"
+    assert generations == [], f"{len(generations)} collections ran in the build, {generations.count(2)} of them full"
     assert gc.isenabled()
 
 
