@@ -14,6 +14,11 @@ The pipeline loads the input from S3, the HuggingFace Hub or a local path and to
 processor. It then optionally packs the rows (text SFT only) and shards them Megatron-LM style, and saves the result
 to S3, the Hub or a local path.
 
+The tokenizer or processor loads with Python's garbage collector paused (`paused_garbage_collector` in
+`halo/model_loading/tokenizer_setup.py`). transformers rebuilds a BPE class with its own `__init__`, Qwen2's among them,
+from its `tokenizer.json` parsed into Python, and the young collections promote those merge lists until a full collection
+over the whole heap runs mid-load: about half of the load on Qwen3's tokenizer.
+
 > [!WARNING]
 > **`--max_length` must equal the training config's `max_length` exactly**
 >

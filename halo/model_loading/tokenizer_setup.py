@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import gc
 import logging
 import os
 from collections.abc import Callable
@@ -39,6 +40,21 @@ _PROCESSOR_RENDERS_ROWS_ATTR = "_halo_processor_renders_rows"
 _GROWN_VOCABULARY_ATTR = "_halo_grown_vocabulary"
 
 _TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json", "vocab.json", "tokenizer.model")
+
+
+@contextlib.contextmanager
+def paused_garbage_collector():
+    """Hold Python's cyclic garbage collector off for the block, then restore the state it had. Wrapped around a
+    tokenizer load: a BPE class with its own ``__init__`` (Qwen2's) is rebuilt from its ``tokenizer.json`` parsed into
+    Python, and the young collections promote its ~150k merge lists until a full collection over the whole heap runs
+    mid-load; held off, the lists die young and refcounting frees them."""
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if enabled:
+            gc.enable()
 
 
 def _holds_no_tokenizer(processing_class, path: str, revision: str | None) -> bool:
