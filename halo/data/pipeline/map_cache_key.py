@@ -246,11 +246,13 @@ def function_cache_id(func: Callable, _seen: set | None = None) -> str:
     return f"{module}.{qualname}".replace("<", "").replace(">", "")
 
 
-def _closure_fingerprint(func: Callable) -> str:
-    """The output-affecting values ``func`` captures, which neither source nor arguments show; others warn."""
+def _closure_fingerprint(func: Callable, _enclosing: frozenset = frozenset()) -> str:
+    """The output-affecting values ``func`` captures, which neither source nor arguments show, and those each function
+    it captures holds in turn: a helper's closure can carry the tokenizer. Others warn."""
     closure = getattr(func, "__closure__", None)
     if not closure:
         return ""
+    enclosing = _enclosing | {func}
     parts = []
     for cell in closure:
         try:
@@ -272,7 +274,10 @@ def _closure_fingerprint(func: Callable) -> str:
             parts.append(tok_sig)
             continue
         if isinstance(val, (types.FunctionType, functools.partial)):
-            parts.append(function_cache_id(val))
+            inner = val.func if isinstance(val, functools.partial) else val
+            # ``enclosing`` stops a recursive helper, which captures itself.
+            nested = "" if inner in enclosing else _closure_fingerprint(inner, enclosing)
+            parts.append(function_cache_id(val) + (f"[{nested}]" if nested else ""))
             continue
         _warn_unfingerprintable(getattr(func, "__qualname__", repr(func)), type(val).__name__)
     if not parts:
