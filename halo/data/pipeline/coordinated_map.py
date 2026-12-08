@@ -45,9 +45,11 @@ from halo.runtime.ranks import get_global_rank, get_local_world_size, is_local_m
 
 logger = logging.getLogger(__name__)
 
-# The rows of one task of :func:`coordinated_queued_map`. The workers end within one task of each other, and a task
-# pays one trip through the pool's pipes.
+# The most rows of one task of :func:`coordinated_queued_map`. A task pays one trip through the pool's pipes.
 _QUEUED_BATCH_ROWS = 250
+
+# The fewest rows of one task of :func:`coordinated_queued_map`, whose tasks shrink over the last stretch of rows.
+_QUEUED_TAIL_ROWS = 16
 
 # The batches per worker that :func:`coordinated_queued_map` lets its pool hold unwritten: the tables the mapping
 # process may have to keep while one batch is slow.
@@ -470,18 +472,31 @@ def _serve_queued_batches(batch_fn: Callable) -> None:
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 
-def _map_queued_batch(start: int) -> pa.Table:
-    return _queued_batch_fn(start)
+def _map_queued_batch(bounds: tuple[int, int]) -> pa.Table:
+    return _queued_batch_fn(bounds)
 
 
-def _queued_tables(pool: Any, starts: Iterable[int]) -> Iterator[pa.Table]:
-    """Each batch's table in row order, mapped by ``pool``. Raises once the pool can return no further batch: it
-    replaces a dead worker and would wait without end for the batch that worker held."""
+def _queued_batch_bounds(rows: int, workers: int) -> list[tuple[int, int]]:
+    """The ``(start, stop)`` rows of each task, in row order: ``_QUEUED_BATCH_ROWS`` rows, and once fewer than two
+    full tasks a worker are left, a ``2 * workers``-th of the rows left, no fewer than ``_QUEUED_TAIL_ROWS``. The
+    workers then end within one small task of each other, not within one full task."""
+    bounds, start = [], 0
+    while start < rows:
+        share = -(-(rows - start) // (2 * workers))
+        stop = min(rows, start + min(_QUEUED_BATCH_ROWS, max(_QUEUED_TAIL_ROWS, share)))
+        bounds.append((start, stop))
+        start = stop
+    return bounds
+
+
+def _queued_tables(pool: Any, tasks: Iterable[Any]) -> Iterator[pa.Table]:
+    """Each task's table in order, mapped by ``pool``. Raises once the pool can return no further batch: it replaces
+    a dead worker and would wait without end for the batch that worker held."""
     workers = {worker.pid for worker in pool._pool}
-    waiting, ahead = iter(starts), collections.deque()
+    waiting, ahead = iter(tasks), collections.deque()
     while True:
         room = len(workers) * _QUEUED_BATCHES_AHEAD - len(ahead)
-        ahead.extend(pool.apply_async(_map_queued_batch, (start,)) for start in itertools.islice(waiting, room))
+        ahead.extend(pool.apply_async(_map_queued_batch, (task,)) for task in itertools.islice(waiting, room))
         if not ahead:
             return
         batch = ahead.popleft()
@@ -551,27 +566,28 @@ def _map_from_one_queue(
         # unformatted input leaves Arrow only when ``batch_fn`` asks for it.
         lazy = {} if source_format["type"] else {"lazy": True}
         rows = dataset.with_format(source_format["type"], **source_format["format_kwargs"], **lazy)
-        starts = range(0, len(dataset), _QUEUED_BATCH_ROWS)
 
-        def map_batch(start: int) -> pa.Table:
-            return batch_fn(rows[start : start + _QUEUED_BATCH_ROWS])
+        def map_batch(bounds: tuple[int, int]) -> pa.Table:
+            start, stop = bounds
+            return batch_fn(rows[start:stop])
 
-        # No more workers than batches: a split of a few rows forks no pool.
-        workers = min(num_proc or 1, len(starts))
+        # No more workers than full batches: a split of a few rows forks no pool.
+        workers = min(num_proc or 1, -(-len(dataset) // _QUEUED_BATCH_ROWS))
+        batches = _queued_batch_bounds(len(dataset), workers)
         label = (desc or "Map") + (f" (num_proc={workers})" if workers > 1 else "")
         with hf_tqdm(total=len(dataset), unit=" examples", desc=label) as progress:
 
             def counted(tables: Iterable[pa.Table]) -> Iterator[pa.Table]:
-                for start, table in zip(starts, tables, strict=True):
-                    progress.update(min(_QUEUED_BATCH_ROWS, len(dataset) - start))
+                for (start, stop), table in zip(batches, tables, strict=True):
+                    progress.update(stop - start)
                     yield table
 
             if workers == 1:
-                _write_arrow_file(counted(map(map_batch, starts)), cache_file_name)
+                _write_arrow_file(counted(map(map_batch, batches)), cache_file_name)
             else:
                 pool = multiprocess.Pool(workers, _serve_queued_batches, (map_batch,))
                 try:
-                    _write_arrow_file(counted(_queued_tables(pool, starts)), cache_file_name)
+                    _write_arrow_file(counted(_queued_tables(pool, batches)), cache_file_name)
                 finally:
                     _stop_pool(pool)
     # The file names its own features.

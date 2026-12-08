@@ -271,6 +271,19 @@ def test_the_pool_never_holds_more_batches_than_its_workers_may_map_ahead(monkey
     assert pool.most_out == 3 * coordination._QUEUED_BATCHES_AHEAD
 
 
+@pytest.mark.parametrize("rows, workers", [(_ROW_COUNT, _WORKERS), (100_000, 16), (600, 3), (7, 1)])
+def test_the_tasks_take_every_row_once_in_order_and_end_small(rows, workers):
+    """A worker that takes a full task as the others run out of rows leaves them idle for that task's length."""
+    bounds = coordination._queued_batch_bounds(rows, workers)
+    assert [start for start, _ in bounds] == [0, *(stop for _, stop in bounds[:-1])]
+    assert bounds[-1][1] == rows
+    sizes = [stop - start for start, stop in bounds]
+    assert sizes == sorted(sizes, reverse=True)
+    full = coordination._QUEUED_BATCH_ROWS
+    assert all(stop - start == full for start, stop in bounds if rows - start >= 2 * workers * full)
+    assert all(size <= coordination._QUEUED_TAIL_ROWS for size in sizes[-workers:])
+
+
 def test_a_dataset_of_one_batch_forks_no_pool(monkeypatch):
     def no_pool(*args, **kwargs):
         raise AssertionError("a pool was started for one batch")
