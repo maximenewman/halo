@@ -62,6 +62,19 @@ def _dies_on_the_marked_row(batch) -> pa.Table:
     return pa.table({"y": pa.array(batch["x"], type=pa.int64())})
 
 
+def _killed_on_the_marked_row(batch) -> pa.Table:
+    """Ends as the kernel's out-of-memory killer ends a worker, with no exit of its own."""
+    if _MARKED_ROW in batch["x"]:
+        os.kill(os.getpid(), signal.SIGKILL)
+    return pa.table({"y": pa.array(batch["x"], type=pa.int64())})
+
+
+def _squares_slowly(batch) -> pa.Table:
+    """Slower than the mapping process writes a batch, so the pool always holds unfinished tasks until the last."""
+    time.sleep(0.02)
+    return pa.table({"y": pa.array([x * x for x in batch["x"]], type=pa.int64())})
+
+
 def _refuses_the_marked_row(batch) -> pa.Table:
     if _MARKED_ROW in batch["x"]:
         raise ValueError(f"row {_MARKED_ROW} is refused")
@@ -107,7 +120,7 @@ def _raises_what_cannot_be_rebuilt(batch) -> pa.Table:
     return pa.table({"y": pa.array(batch["x"], type=pa.int64())})
 
 
-class _LockExposingPool(multiprocess.pool.Pool):
+class _LockExposingPool(coordination._QueuedMapPool):
     def _setup_queues(self):
         super()._setup_queues()
         _pool_locks["results"] = self._outqueue._wlock
@@ -215,16 +228,34 @@ def test_a_map_at_another_worker_count_reads_the_first_ones_file(monkeypatch):
     assert getattr(again, CACHE_KEY_ATTR) == getattr(first, CACHE_KEY_ATTR)
 
 
-def test_a_worker_that_dies_fails_the_map_and_leaves_no_file(tmp_path, isolated_temp_dir):
+@pytest.mark.parametrize("batch_fn", [_dies_on_the_marked_row, _killed_on_the_marked_row], ids=["exits", "killed"])
+def test_a_worker_that_dies_fails_the_map_and_leaves_no_file(tmp_path, isolated_temp_dir, batch_fn):
+    """Only the dead worker's own sentinel wakes the pool to replace it, the change the map raises on."""
     with pytest.raises(RuntimeError, match="died before it returned its batch"):
-        coordinated_queued_map(_ROWS, _dies_on_the_marked_row, desc="dies", num_proc=_WORKERS)
+        coordinated_queued_map(_ROWS, batch_fn, desc="dies", num_proc=_WORKERS)
     assert not list(tmp_path.glob("*.arrow*"))
     assert not list(isolated_temp_dir.iterdir())
 
 
+def test_the_pool_tends_its_workers_when_one_exits_not_when_a_batch_returns(monkeypatch):
+    """A pool thread woken by each result in the pipe spins until the result thread has read it."""
+    wakes = []
+    tend = multiprocess.pool.Pool._maintain_pool
+
+    def counted(*args):
+        wakes.append(None)
+        return tend(*args)
+
+    monkeypatch.setattr(multiprocess.pool.Pool, "_maintain_pool", staticmethod(counted))
+    mapped = coordinated_queued_map(_ROWS, _squares_slowly, desc="wakes", num_proc=_WORKERS)
+    assert _arrow(mapped).column("y").to_pylist() == [x * x for x in range(_ROW_COUNT)]
+    # Once as the pool starts and once as its last tasks drain, with room for a drain mid-map on a loaded host.
+    assert 1 <= len(wakes) < len(coordination._queued_batch_bounds(_ROW_COUNT, _WORKERS)) // 4
+
+
 def test_a_worker_that_dies_holding_a_pool_lock_still_fails_the_map(monkeypatch, tmp_path):
     """``Pool.terminate`` waits for that lock without end, so a map that left the stop to it would never raise."""
-    monkeypatch.setattr(coordination.multiprocess, "Pool", _LockExposingPool)
+    monkeypatch.setattr(coordination, "_QueuedMapPool", _LockExposingPool)
     monkeypatch.setattr(coordination, "_POOL_STOP_SECONDS", 1)
     with pytest.raises(RuntimeError, match="died before it returned its batch"):
         coordinated_queued_map(_ROWS, _dies_holding_the_result_lock, desc="dies locked", num_proc=_WORKERS)
@@ -316,7 +347,7 @@ def test_a_dataset_of_one_batch_forks_no_pool(monkeypatch):
     def no_pool(*args, **kwargs):
         raise AssertionError("a pool was started for one batch")
 
-    monkeypatch.setattr(coordination.multiprocess, "Pool", no_pool)
+    monkeypatch.setattr(coordination, "_QueuedMapPool", no_pool)
     mapped = coordinated_queued_map(_ROWS.select(range(100)), _odd_squares, desc="one batch", num_proc=_WORKERS)
     assert _arrow(mapped).column("y").to_pylist() == [x * x for x in range(100) if x % 2]
 
