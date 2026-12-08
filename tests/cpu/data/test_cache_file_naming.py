@@ -333,6 +333,13 @@ def test_tokenizer_content_sig_ignores_per_call_padding_and_truncation():
     tokenizer("halo", padding="max_length", max_length=8)
     assert _tokenizer_content_sig(tokenizer) == pristine, "a padding call re-keyed the cache"
 
+    # Hashing leaves the call state as it found it.
+    tokenizer("halo halo", truncation=True, max_length=3, padding="max_length")
+    truncation, padding = tokenizer.backend_tokenizer.truncation, tokenizer.backend_tokenizer.padding
+    assert truncation and padding
+    _tokenizer_content_sig(tokenizer)
+    assert (tokenizer.backend_tokenizer.truncation, tokenizer.backend_tokenizer.padding) == (truncation, padding)
+
     # The whole identity moves with it, not just the content term.
     tokenizer("halo halo", truncation=True, max_length=2, padding="max_length")
     assert kwargs_fingerprint({"tokenizer": tokenizer}) == kwargs_fingerprint(
