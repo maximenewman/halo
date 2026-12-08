@@ -19,6 +19,7 @@ from typing import Any
 
 import datasets
 import multiprocess
+import multiprocess.pool
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -490,6 +491,15 @@ def _queued_batch_bounds(rows: int, workers: int) -> list[tuple[int, int]]:
     return bounds
 
 
+class _QueuedMapPool(multiprocess.pool.Pool):
+    """A pool whose worker thread wakes only when a worker exits, its tasks drain or it stops, as ``ThreadPool``'s
+    does. The stock thread also waits on the result pipe, so it spins while a result sits there unread, on the CPUs
+    the workers map on."""
+
+    def _get_sentinels(self):
+        return [self._change_notifier._reader]
+
+
 def _queued_results(pool: Any, tasks: Iterable[Any]) -> Iterator[Any]:
     """Each task's result in order, mapped by ``pool``. Raises once the pool can return no further batch: it replaces
     a dead worker and would wait without end for the batch that worker held."""
@@ -610,7 +620,7 @@ def _map_from_one_queue(
                 def map_batch_to_file(bounds: tuple[int, int]) -> str:
                     return _write_batch_file(map_batch(bounds), os.path.join(staging, f"{bounds[0]}.arrow"))
 
-                pool = multiprocess.Pool(workers, _serve_queued_batches, (map_batch_to_file,))
+                pool = _QueuedMapPool(workers, _serve_queued_batches, (map_batch_to_file,))
                 try:
                     tables = map(_read_batch_file, _queued_results(pool, batches))
                     _write_arrow_file(counted(tables), cache_file_name)
