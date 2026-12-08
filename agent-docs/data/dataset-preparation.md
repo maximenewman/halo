@@ -273,7 +273,8 @@ tokenize map works a batch at a time and leaves out a document without text or w
 250-row batches from one queue (`coordinated_queued_map`), so they end together whatever a stretch of the corpus
 costs, and the mapping process writes the batches to one file in row order. A tokenizer on the
 stock `tokenizers` path encodes each batch through its backend's offset-free call (`encode_batch_fast`), which gives
-the same ids without tracking a character span per token. Completion-only labels are stored at the integer width of
+the same ids without tracking a character span per token, and a batch already in NFC skips a backend NFC normalizer
+(Qwen's), which would return every text unchanged. Completion-only labels are stored at the integer width of
 `input_ids` (`int32`).
 
 A map's callable never travels with a worker task (`_PickledOnceCallable`,

@@ -2,10 +2,12 @@
 at a time."""
 
 import functools
+import unicodedata
 from collections.abc import Callable, Mapping
 from typing import Any
 
 import pyarrow as pa
+from tokenizers import normalizers
 from transformers import PreTrainedTokenizer, TokenizersBackend
 
 from halo.data.chat_render import (
@@ -159,16 +161,31 @@ def build_chat_row_processor(
 def _batch_encoder(tokenizer: PreTrainedTokenizer) -> Callable[[list[str]], list[list[int]]]:
     """Each text's ids, with no special tokens and no truncation. A tokenizer on the stock ``tokenizers`` path encodes
     through its backend's offset-free call: its own call also tracks every token's character span, which a text row
-    never reads. A class with its own call, the gigatoken proxy among them, keeps it."""
+    never reads. A class with its own call, the gigatoken proxy among them, keeps it. A batch already in NFC skips a
+    backend NFC normalizer, which would return every text unchanged."""
     stock = all(getattr(type(tokenizer), name, None) is getattr(TokenizersBackend, name) for name in _ENCODE_PATH)
     if not stock or not hasattr(tokenizer.backend_tokenizer, "encode_batch_fast"):
         return lambda texts: tokenizer(texts, add_special_tokens=False, truncation=False)["input_ids"]
+    # A normalized added token whose text is not NFC matches only the NFC form the normalizer gives it.
+    skips_nfc = isinstance(tokenizer.backend_tokenizer.normalizer, normalizers.NFC) and all(
+        unicodedata.is_normalized("NFC", token.content)
+        for token in tokenizer.backend_tokenizer.get_added_tokens_decoder().values()
+        if token.normalized
+    )
 
     def encode(texts: list[str]) -> list[list[int]]:
         # The tokenizer's own call sets its backend up before it encodes: no truncation, no padding, its splitting of
         # special tokens. One such call on an empty text leaves the backend as a call on ``texts`` would.
         tokenizer("", add_special_tokens=False, truncation=False)
-        encodings = tokenizer.backend_tokenizer.encode_batch_fast(texts, add_special_tokens=False)
+        backend = tokenizer.backend_tokenizer
+        if not (skips_nfc and all(unicodedata.is_normalized("NFC", text) for text in texts)):
+            return [encoding.ids for encoding in backend.encode_batch_fast(texts, add_special_tokens=False)]
+        normalizer = backend.normalizer
+        backend.normalizer = None
+        try:
+            encodings = backend.encode_batch_fast(texts, add_special_tokens=False)
+        finally:
+            backend.normalizer = normalizer
         return [encoding.ids for encoding in encodings]
 
     return encode
