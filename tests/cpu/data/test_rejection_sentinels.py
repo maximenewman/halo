@@ -5,10 +5,12 @@
 typed batches that hold no rejected row."""
 
 import logging
+import unicodedata
 
 import pyarrow as pa
 import pytest
 from datasets import Dataset
+from tokenizers import AddedToken, normalizers
 
 from halo.configs.grpo_online import OnlineGRPOScriptArguments
 from halo.data.pipeline.coordinated_map import coordinated_map_and_filter
@@ -231,11 +233,13 @@ def test_a_text_batch_is_one_tokenizer_call():
 
 
 class _RecordingBackend:
-    """A ``tokenizers`` backend that records the batches its offset-free call encodes."""
+    """A ``tokenizers`` backend that records the batches its offset-free call encodes and the normalizer each ran
+    under."""
 
     def __init__(self, backend):
         object.__setattr__(self, "_backend", backend)
         object.__setattr__(self, "fast_batches", [])
+        object.__setattr__(self, "fast_normalizers", [])
 
     def __getattr__(self, name):
         return getattr(self._backend, name)
@@ -245,6 +249,7 @@ class _RecordingBackend:
 
     def encode_batch_fast(self, texts, **kwargs):
         self.fast_batches.append(list(texts))
+        self.fast_normalizers.append(self._backend.normalizer)
         return self._backend.encode_batch_fast(texts, **kwargs)
 
 
@@ -263,6 +268,58 @@ def test_a_stock_tokenizer_encodes_a_text_batch_through_the_offset_free_call():
 
     assert process_batch({"text": texts}).column("input_ids").to_pylist() == expected
     assert backend.fast_batches == [texts]
+
+
+def test_a_text_batch_already_in_nfc_skips_the_backend_nfc_pass():
+    """A batch whose every text is NFC encodes with the backend's NFC normalizer lifted; one text NFC would change keeps
+    it for the whole batch. The ids are the tokenizer's own either way, and the normalizer is put back."""
+    tokenizer = load_cached_tokenizer(QWEN3_0_6B)
+    composed = ["Café crème, 한국어 ẛ̣.", "plain ascii"]
+    decomposed = [unicodedata.normalize("NFD", composed[0]), composed[1]]
+    expected = tokenizer(composed, add_special_tokens=False)["input_ids"]
+    assert tokenizer(decomposed, add_special_tokens=False)["input_ids"] == expected
+    backend = _RecordingBackend(tokenizer.backend_tokenizer)
+    tokenizer._tokenizer = backend
+    assert isinstance(backend.normalizer, normalizers.NFC)
+
+    process_batch = build_text_batch_processor(tokenizer, max_length=4096, append_eos=False)
+
+    assert process_batch({"text": composed}).column("input_ids").to_pylist() == expected
+    assert process_batch({"text": decomposed}).column("input_ids").to_pylist() == expected
+    lifted, kept = backend.fast_normalizers
+    assert lifted is None and isinstance(kept, normalizers.NFC)
+    assert isinstance(backend.normalizer, normalizers.NFC)
+
+
+def test_a_normalized_added_token_outside_nfc_keeps_the_backend_nfc_pass():
+    """A normalized added token is matched in its NFC form, which only the normalizer gives it, so a backend holding
+    one whose text is not NFC keeps the normalizer for a batch already in NFC."""
+    tokenizer = load_cached_tokenizer(QWEN3_0_6B)
+    tokenizer.add_tokens([AddedToken("éx", normalized=True)])
+    texts = ["caféx au lait"]
+    expected = tokenizer(texts, add_special_tokens=False)["input_ids"]
+    assert tokenizer.get_added_vocab()["éx"] in expected[0]
+    backend = _RecordingBackend(tokenizer.backend_tokenizer)
+    tokenizer._tokenizer = backend
+
+    process_batch = build_text_batch_processor(tokenizer, max_length=4096, append_eos=False)
+
+    assert process_batch({"text": texts}).column("input_ids").to_pylist() == expected
+    assert [type(normalizer) for normalizer in backend.fast_normalizers] == [normalizers.NFC]
+
+
+def test_text_python_reads_as_nfc_is_left_unchanged_by_the_tokenizers_nfc():
+    """The NFC skip holds only while Python's Unicode tables and the ``tokenizers`` ones agree: every code point alone,
+    after a base and before a low combining mark, and before a composing acute, wherever Python reads it as NFC."""
+    segments = []
+    for code_point in range(0x110000):
+        if 0xD800 <= code_point <= 0xDFFF:
+            continue
+        char = chr(code_point)
+        segments += [s for s in (char, f"a{char}̖", f"{char}́") if unicodedata.is_normalized("NFC", s)]
+    text = " ".join(segments)
+
+    assert normalizers.NFC().normalize_str(text) == text
 
 
 def test_a_tokenizer_with_its_own_call_encodes_its_text_batches_itself():

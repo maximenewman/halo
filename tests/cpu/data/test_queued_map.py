@@ -1,12 +1,14 @@
 #!/usr/bin/env python
 """``coordinated_queued_map``: a batched map to Arrow tables whose workers take batches from one queue. It writes the
 rows ``Dataset.map`` writes, in row order, at any worker count and on every rank, under one cache name. A worker that
-dies, a batch that raises or a write that fails ends the map with an error and leaves no cache file."""
+dies, a batch that raises or a write that fails ends the map with an error and leaves no cache file. Workers hand their
+batches back as Arrow files under the temp directory, none of which outlives the map."""
 
 import errno
 import json
 import os
 import signal
+import tempfile
 import time
 import types
 
@@ -60,6 +62,19 @@ def _dies_on_the_marked_row(batch) -> pa.Table:
     return pa.table({"y": pa.array(batch["x"], type=pa.int64())})
 
 
+def _killed_on_the_marked_row(batch) -> pa.Table:
+    """Ends as the kernel's out-of-memory killer ends a worker, with no exit of its own."""
+    if _MARKED_ROW in batch["x"]:
+        os.kill(os.getpid(), signal.SIGKILL)
+    return pa.table({"y": pa.array(batch["x"], type=pa.int64())})
+
+
+def _squares_slowly(batch) -> pa.Table:
+    """Slower than the mapping process writes a batch, so the pool always holds unfinished tasks until the last."""
+    time.sleep(0.02)
+    return pa.table({"y": pa.array([x * x for x in batch["x"]], type=pa.int64())})
+
+
 def _refuses_the_marked_row(batch) -> pa.Table:
     if _MARKED_ROW in batch["x"]:
         raise ValueError(f"row {_MARKED_ROW} is refused")
@@ -105,7 +120,7 @@ def _raises_what_cannot_be_rebuilt(batch) -> pa.Table:
     return pa.table({"y": pa.array(batch["x"], type=pa.int64())})
 
 
-class _LockExposingPool(multiprocess.pool.Pool):
+class _LockExposingPool(coordination._QueuedMapPool):
     def _setup_queues(self):
         super()._setup_queues()
         _pool_locks["results"] = self._outqueue._wlock
@@ -125,6 +140,14 @@ class _FullDisk(ArrowWriter):
 @pytest.fixture(autouse=True)
 def _isolated_cache(monkeypatch, tmp_path):
     monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path))
+
+
+@pytest.fixture(autouse=True)
+def isolated_temp_dir(monkeypatch, tmp_path):
+    temp_dir = tmp_path / "temp"
+    temp_dir.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp_dir))
+    return temp_dir
 
 
 @pytest.fixture(autouse=True)
@@ -159,6 +182,22 @@ def test_the_rows_are_those_of_a_dataset_map_in_row_order(num_proc, shuffled):
     assert queued.features == reference.features
 
 
+def test_the_workers_hand_back_every_batch_as_a_file_the_map_removes(monkeypatch, isolated_temp_dir):
+    """A table returned through the pool's pipe is pickled in the worker and rebuilt in the mapping process."""
+    read = []
+    real_read = coordination._read_batch_file
+
+    def counted_read(path):
+        read.append(path)
+        return real_read(path)
+
+    monkeypatch.setattr(coordination, "_read_batch_file", counted_read)
+    mapped = coordinated_queued_map(_ROWS, _odd_squares, desc="files", num_proc=_WORKERS)
+    assert _arrow(mapped) == _arrow(_single_process_map())
+    assert len(read) == len(coordination._queued_batch_bounds(_ROW_COUNT, _WORKERS))
+    assert not list(isolated_temp_dir.iterdir())
+
+
 def test_a_batch_that_returns_late_keeps_its_place():
     mapped = coordinated_queued_map(_ROWS, _squares_with_a_late_first_batch, desc="late", num_proc=_WORKERS)
     assert _arrow(mapped).column("y").to_pylist() == [x * x for x in range(_ROW_COUNT)]
@@ -189,15 +228,34 @@ def test_a_map_at_another_worker_count_reads_the_first_ones_file(monkeypatch):
     assert getattr(again, CACHE_KEY_ATTR) == getattr(first, CACHE_KEY_ATTR)
 
 
-def test_a_worker_that_dies_fails_the_map_and_leaves_no_file(tmp_path):
+@pytest.mark.parametrize("batch_fn", [_dies_on_the_marked_row, _killed_on_the_marked_row], ids=["exits", "killed"])
+def test_a_worker_that_dies_fails_the_map_and_leaves_no_file(tmp_path, isolated_temp_dir, batch_fn):
+    """Only the dead worker's own sentinel wakes the pool to replace it, the change the map raises on."""
     with pytest.raises(RuntimeError, match="died before it returned its batch"):
-        coordinated_queued_map(_ROWS, _dies_on_the_marked_row, desc="dies", num_proc=_WORKERS)
+        coordinated_queued_map(_ROWS, batch_fn, desc="dies", num_proc=_WORKERS)
     assert not list(tmp_path.glob("*.arrow*"))
+    assert not list(isolated_temp_dir.iterdir())
+
+
+def test_the_pool_tends_its_workers_when_one_exits_not_when_a_batch_returns(monkeypatch):
+    """A pool thread woken by each result in the pipe spins until the result thread has read it."""
+    wakes = []
+    tend = multiprocess.pool.Pool._maintain_pool
+
+    def counted(*args):
+        wakes.append(None)
+        return tend(*args)
+
+    monkeypatch.setattr(multiprocess.pool.Pool, "_maintain_pool", staticmethod(counted))
+    mapped = coordinated_queued_map(_ROWS, _squares_slowly, desc="wakes", num_proc=_WORKERS)
+    assert _arrow(mapped).column("y").to_pylist() == [x * x for x in range(_ROW_COUNT)]
+    # Once as the pool starts and once as its last tasks drain, with room for a drain mid-map on a loaded host.
+    assert 1 <= len(wakes) < len(coordination._queued_batch_bounds(_ROW_COUNT, _WORKERS)) // 4
 
 
 def test_a_worker_that_dies_holding_a_pool_lock_still_fails_the_map(monkeypatch, tmp_path):
     """``Pool.terminate`` waits for that lock without end, so a map that left the stop to it would never raise."""
-    monkeypatch.setattr(coordination.multiprocess, "Pool", _LockExposingPool)
+    monkeypatch.setattr(coordination, "_QueuedMapPool", _LockExposingPool)
     monkeypatch.setattr(coordination, "_POOL_STOP_SECONDS", 1)
     with pytest.raises(RuntimeError, match="died before it returned its batch"):
         coordinated_queued_map(_ROWS, _dies_holding_the_result_lock, desc="dies locked", num_proc=_WORKERS)
@@ -222,10 +280,11 @@ def test_a_write_that_fails_raises_its_error_and_leaves_no_file(monkeypatch, tmp
 
 
 @pytest.mark.parametrize("num_proc", [1, _WORKERS])
-def test_a_batch_that_raises_fails_the_map_with_its_error_and_leaves_no_file(tmp_path, num_proc):
+def test_a_batch_that_raises_fails_the_map_with_its_error_and_leaves_no_file(tmp_path, isolated_temp_dir, num_proc):
     with pytest.raises(ValueError, match=f"row {_MARKED_ROW} is refused"):
         coordinated_queued_map(_ROWS, _refuses_the_marked_row, desc="refuses", num_proc=num_proc)
     assert not list(tmp_path.glob("*.arrow*"))
+    assert not list(isolated_temp_dir.iterdir())
 
 
 def test_a_worker_runs_with_tokenizer_threads_off_and_the_mapping_process_keeps_its_setting(monkeypatch):
@@ -267,15 +326,28 @@ def test_the_pool_never_holds_more_batches_than_its_workers_may_map_ahead(monkey
     one slow batch lets the rest of the dataset pile up behind it in memory."""
     monkeypatch.setattr(coordination, "_queued_batch_fn", lambda start: start)
     pool = _CountingPool(workers=3)
-    assert list(coordination._queued_tables(pool, range(100))) == list(range(100))
+    assert list(coordination._queued_results(pool, range(100))) == list(range(100))
     assert pool.most_out == 3 * coordination._QUEUED_BATCHES_AHEAD
+
+
+@pytest.mark.parametrize("rows, workers", [(_ROW_COUNT, _WORKERS), (100_000, 16), (600, 3), (7, 1)])
+def test_the_tasks_take_every_row_once_in_order_and_end_small(rows, workers):
+    """A worker that takes a full task as the others run out of rows leaves them idle for that task's length."""
+    bounds = coordination._queued_batch_bounds(rows, workers)
+    assert [start for start, _ in bounds] == [0, *(stop for _, stop in bounds[:-1])]
+    assert bounds[-1][1] == rows
+    sizes = [stop - start for start, stop in bounds]
+    assert sizes == sorted(sizes, reverse=True)
+    full = coordination._QUEUED_BATCH_ROWS
+    assert all(stop - start == full for start, stop in bounds if rows - start >= 2 * workers * full)
+    assert all(size <= coordination._QUEUED_TAIL_ROWS for size in sizes[-workers:])
 
 
 def test_a_dataset_of_one_batch_forks_no_pool(monkeypatch):
     def no_pool(*args, **kwargs):
         raise AssertionError("a pool was started for one batch")
 
-    monkeypatch.setattr(coordination.multiprocess, "Pool", no_pool)
+    monkeypatch.setattr(coordination, "_QueuedMapPool", no_pool)
     mapped = coordinated_queued_map(_ROWS.select(range(100)), _odd_squares, desc="one batch", num_proc=_WORKERS)
     assert _arrow(mapped).column("y").to_pylist() == [x * x for x in range(100) if x % 2]
 

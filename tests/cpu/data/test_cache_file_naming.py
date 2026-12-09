@@ -7,7 +7,7 @@ from datasets import Dataset, DatasetDict
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from tokenizers.processors import TemplateProcessing
-from transformers import ProcessorMixin
+from transformers import PreTrainedTokenizerFast, ProcessorMixin
 
 from halo.data.chat_render import render_conversation, tokenize_rendered
 from halo.data.collators.self_distill import (
@@ -34,6 +34,7 @@ from halo.data.pipeline.map_cache_key import (
     kwargs_fingerprint,
     map_cache_file_name,
 )
+from halo.data.pipeline.text_rows import build_text_batch_processor
 from halo.data.pipeline.tree_rows import build_tree_row_processor
 from halo.data.tree_layout import serialize_tree
 from tests.common.models import QWEN3_0_6B
@@ -332,6 +333,13 @@ def test_tokenizer_content_sig_ignores_per_call_padding_and_truncation():
     tokenizer("halo", padding="max_length", max_length=8)
     assert _tokenizer_content_sig(tokenizer) == pristine, "a padding call re-keyed the cache"
 
+    # Hashing leaves the call state as it found it.
+    tokenizer("halo halo", truncation=True, max_length=3, padding="max_length")
+    truncation, padding = tokenizer.backend_tokenizer.truncation, tokenizer.backend_tokenizer.padding
+    assert truncation and padding
+    _tokenizer_content_sig(tokenizer)
+    assert (tokenizer.backend_tokenizer.truncation, tokenizer.backend_tokenizer.padding) == (truncation, padding)
+
     # The whole identity moves with it, not just the content term.
     tokenizer("halo halo", truncation=True, max_length=2, padding="max_length")
     assert kwargs_fingerprint({"tokenizer": tokenizer}) == kwargs_fingerprint(
@@ -442,6 +450,41 @@ def test_cache_name_breaks_cross_tokenizer_collision():
         "Different closure-captured tokenizers collided on one cache file — "
         "this is the cross-model token-ID corruption regression."
     )
+
+
+def _word_level_tokenizer(vocab: dict[str, int]) -> PreTrainedTokenizerFast:
+    backend = Tokenizer(WordLevel(vocab=vocab, unk_token="[UNK]"))
+    return PreTrainedTokenizerFast(tokenizer_object=backend, unk_token="[UNK]", eos_token="[EOS]")
+
+
+def test_text_batch_processor_cache_name_tracks_its_tokenizer():
+    """The raw-text batch map holds its tokenizer only inside its encode helper's closure. Two vocabularies with one
+    EOS id at one max_length would otherwise share a file, and the second run would train on the first's ids."""
+    ds = _make_dataset(10)
+    shared = {"[UNK]": 0, "[EOS]": 1, "a": 2}
+
+    def name(vocab):
+        processor = build_text_batch_processor(_word_level_tokenizer(vocab), max_length=64)
+        return map_cache_file_name("map", processor, ds, "tokenize", {})
+
+    assert name(shared) == name(dict(shared)), "one tokenizer must keep one cache file"
+    assert name(shared) != name({**shared, "b": 3}), "two tokenizers with one EOS id shared a cache file"
+
+
+def test_closure_fingerprint_follows_a_recursive_helper():
+    """A captured helper's own captures enter the key, and a helper that captures itself ends the walk."""
+
+    def make(depth):
+        def walk(n):
+            return walk(n - 1) if n else depth
+
+        def process(row):
+            return {"out": walk(3)}
+
+        return process
+
+    assert _closure_fingerprint(make(1)) == _closure_fingerprint(make(1))
+    assert _closure_fingerprint(make(1)) != _closure_fingerprint(make(2))
 
 
 def test_cache_name_same_tokenizer_stable():
