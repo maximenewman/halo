@@ -1,0 +1,20 @@
+rc12705
+Tue 08 Dec 2026 08:37:07 PM EST
+Model name:                              AMD EPYC 9654 96-Core Processor
+load average: 1.15 7.37 34.44
+opthf = 863cc83f opt-hf: run.minutes 2.1 from an empty cache, with the base's digest matched
+stack = 4cd622e7 Stack: origin/x/opt-hf/pool-tail
+NFD copy: 10337 of 100000 rows change (10.34%); orig rows not NFC: 0
+NFD_RESULT {"label": "opthf-orig-r1", "total_s": 14.497, "load_s": 4.027, "map_s": 10.47, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "stack-orig-r1", "total_s": 10.112, "load_s": 1.271, "map_s": 8.842, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "opthf-nfd-r1", "total_s": 11.534, "load_s": 1.27, "map_s": 10.265, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "stack-nfd-r1", "total_s": 10.948, "load_s": 1.32, "map_s": 9.628, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "stack-orig-r2", "total_s": 10.277, "load_s": 1.319, "map_s": 8.958, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "opthf-orig-r2", "total_s": 11.632, "load_s": 1.26, "map_s": 10.372, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "stack-nfd-r2", "total_s": 10.851, "load_s": 1.259, "map_s": 9.592, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "opthf-nfd-r2", "total_s": 11.44, "load_s": 1.258, "map_s": 10.182, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "opthf-orig-r3", "total_s": 11.682, "load_s": 1.274, "map_s": 10.408, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "stack-orig-r3", "total_s": 10.175, "load_s": 1.253, "map_s": 8.922, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "opthf-nfd-r3", "total_s": 11.573, "load_s": 1.263, "map_s": 10.31, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+NFD_RESULT {"label": "stack-nfd-r3", "total_s": 10.825, "load_s": 1.253, "map_s": 9.572, "rows": 100000, "tokens": 103997880, "digest": "688388bd40f67e11"}
+Tue 08 Dec 2026 08:51:52 PM EST

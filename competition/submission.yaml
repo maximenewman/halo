@@ -31,10 +31,10 @@ track: "opt-hf"
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "Tokenize text rows from one shared batch queue with the offset-free encode: 2.06x on the Qwen3 tokenization row"
+title: "Tokenize text rows from one shared batch queue with the offset-free encode, an NFC skip and a leaner pool and tokenizer load: 2.40x on the Qwen3 tokenization row"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "Halo tokenized raw-text rows with Dataset.map, which gives each worker one contiguous shard and waits for the slowest, and through the tokenizer call, which also computes every token's character offsets that a text row throws away. The text path of tokenize_dataset (halo/data/preprocessed/tokenization.py, halo/data/pipeline/text_rows.py) now maps 250-row batches from one queue with coordinated_queued_map (halo/data/pipeline/coordinated_map.py), so the workers finish within one batch of each other and the mapping process writes one cache file in row order, and encodes each batch through the backend's encode_batch_fast, which returns the same ids without offsets. Chat rows and tokenizers with their own call keep the old path. The token ids are unchanged: the kit's batch_digests check passes on every repeat."
+description: "Halo tokenized raw-text rows with Dataset.map, which gives each worker one contiguous shard and waits for the slowest, and through the tokenizer call, which also computes every token's character offsets that a text row throws away. The text path of tokenize_dataset (halo/data/preprocessed/tokenization.py, halo/data/pipeline/text_rows.py) now maps batches of up to 250 rows from one queue with coordinated_queued_map (halo/data/pipeline/coordinated_map.py), and the mapping process writes one cache file in row order. Each batch is encoded through the backend's encode_batch_fast, which returns the same ids without offsets. Five changes sit on that queued map. (1) A batch whose texts are all in NFC encodes with the backend's NFC normalizer lifted, since NFC would return each text unchanged; a normalized added token that is not NFC turns the skip off. (2) Over the last rows the tasks shrink, down to 16 rows, so the workers end within one small task of each other, and a worker returns its batch as an Arrow file in the node's temp directory rather than as a table pickled through the pool's pipe. (3) The map cache key reads the closures of the functions a map captures, so the tokenizer the encode helper holds is part of the key, and it hashes the tokenizer's serialized backend with truncation and padding cleared instead of parsing it into Python (halo/data/pipeline/map_cache_key.py). (4) The preparation tool loads its tokenizer with Python's garbage collector paused (halo/model_loading/tokenizer_setup.py). (5) The pool's handler thread wakes only when a worker exits or the pool stops, so it no longer spins on the CPUs the workers map on. Chat rows and tokenizers with their own call keep the old path. The token ids are unchanged: the kit's batch_digests check passed on every repeat of both record runs."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -58,7 +58,7 @@ run:
   config: ""        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
   hardware: "H100"      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: 2.1     # how long the command takes on that hardware
+  minutes: 1.6     # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -70,17 +70,17 @@ run:
 result:
   metric: "text-tokens per second over the whole pinned text sample, on 16 pinned CPUs"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "text-tokens/s"
-  baseline: 3947269.3    # headline number WITHOUT your change (base commit, or the base model)
-  value: 8146934.0       # the same WITH it
+  baseline: 4151893.3    # headline number WITHOUT your change (base commit, or the base model)
+  value: 9972255.0       # the same WITH it
   repeats: 5     # how many times you measured each side. At least 3.
   seed: null
-  conditions: "reference row qwen3-4b-tokenization-cpu16, compare.py run --repeats 5 against base db5cca3f, 16 map workers pinned to 16 cores of a shared rorqual node with one H100 (Intel Xeon Gold 6448Y), a cold run of the whole sample per launch, one discarded warm-up per side, interleaved repeats; every repeat passed inputs, batch_digests, cold_launches and whole_launch; rorqual job 28398534, the lower of two jobs (job 28394003 read 2.113)"    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "reference row qwen3-4b-tokenization-cpu16, compare.py run --repeats 5 against base db5cca3f, CPU only: 16 map workers on 16 pinned CPUs (0-15), a cold run of the whole sample per launch, one discarded warm-up per side, 5 interleaved repeats per side. baseline and value are nibi job 29861631 on node c648 (Intel Xeon 6972P), a CPU node with no GPU that the job held alone: gain 2.4018, noise margin 0.0316, every repeat passed inputs, batch_digests, cold_launches and whole_launch. value is that run's raw head rate, 9972255.077, cut to one decimal (report prints 9,972,255.1). It is the lower of two runs of the same commit: rorqual record run 28871706 on node rc12922 (AMD EPYC 9654, a CPU node with no GPU, held alone, 5 interleaved repeats per side, every check passing) read 4,141,780.4 to 10,132,116.2 text-tokens/s, gain 2.446. The row uses no GPU and neither record node has one; run.hardware stays H100, the node type of the track's earlier rorqual runs 28394003 and 28398534."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
   points:
-    - {label: "whole sample", baseline: 3947269.3, value: 8146934.0}
+    - {label: "whole sample", baseline: 4151893.3, value: 9972255.0}
   # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
 
 # ------------------------------------------------------------------------------------------------------------
@@ -158,6 +158,10 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
 artifacts:
+  - "competition/artifacts/cpurows-cpu-qwen-stack-29861631.log"
+  - "competition/artifacts/cpurows-cpu-qwen-stack-28871706.log"
+  - "competition/artifacts/nfd-probe-cpu-28876215.log"
+  - "competition/artifacts/minutes-cpu-29920358.log"
   - "competition/artifacts/minutes-cpu-29527340.log"
   - "competition/artifacts/verify-h100-qwen-inkling-28398534.log"
   - "competition/artifacts/cpurows-h100-qwen-inkling-28394003.log"
@@ -167,7 +171,7 @@ agents:
   - {name: "Claude Code", model: "claude-opus-5-5"}
 # coding agents used: - {name: "Claude Code", model: "..."}
 notes: ""           # free form: anything else the judges should know
-limitations: "Measured at 16 map workers only, on shared nodes (load average 2.4 to 12.4 at job start). Chat-template rows keep the old map, so SFT on conversations gains nothing here. The gain on the other seven families of the kit (1.79x to 2.35x) was measured in the same jobs but is not this track's headline. run.minutes is the head's run.command from an empty root and HF cache on a nibi CPU node (Intel Xeon 6972P, 16 CPUs, job 29527340): 122.0 s, rounded up; base and head gave the same batch digest there."     # free form: where it does not help, what it costs, what you did not test
+limitations: "Measured at 16 map workers only, and on the Qwen3 row only: the record runs measured no other family. Chat-template rows keep the old map, and no run measured them. The NFC skip's gain depends on the text: on an NFD copy of the pinned sample, where 10.3% of the rows change, the stack is 1.062x the queued text map alone (863cc83f) against 1.148x on the pinned sample (rorqual probe 28876215, node held alone, medians of 3 cold rounds per ref, the same token digest on both copies); the pinned sample has no row that is not NFC. run.minutes is the head's run.command (4cd622e7, the tree this branch holds) from an empty root and HF cache on a shared nibi CPU node (c467, Intel Xeon 6972P, 16 CPUs, job 29920358): 93.5 s, rounded up; base and head gave the same batch digest there."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

@@ -1,0 +1,119 @@
+== host ==
+c648.nibi.sharcnet
+Tue 08 Dec 2026 08:09:42 PM EST
+CPU(s):                                  192
+Model name:                              Intel(R) Xeon(R) 6972P
+Thread(s) per core:                      1
+CPU(s) scaling MHz:                      23%
+NUMA node(s):                            6
+cpus this job may use: 192 | load average: 113.51 158.28 167.45 | node-local free: 3.3T
+################ x/opt-hf/team-stack-5 | measured checkout: 4cd622e7 Stack: origin/x/opt-hf/pool-tail | base: db5cca3f2f529557a50dc9c76d116469dfbbdb32 | load average: 104.50 155.67 166.55
+================ x/opt-hf/team-stack-5 | qwen3-4b-tokenization-cpu16 ================
+/usr/local/lib/python3.12/dist-packages/torch/cuda/__init__.py:1061: UserWarning: Can't initialize NVML
+  raw_cnt = _raw_device_count_nvml()
+[compare] scratch root /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5 (from --root)
+[compare] qwen3-4b-tokenization-cpu16: 10 measured launches and 2 discarded warm-up launches, each a cold tokenization run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 331.48it/s]
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/warm-up-head
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/warm-up-base
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/base-1
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/head-1
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/head-2
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/base-2
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/base-3
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/head-3
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/head-4
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/base-4
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/base-5
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/sample/head-5
+qwen3-4b-tokenization-cpu16: base db5cca3f2f52, head 4cd622e73967
+CPU only: 16 map workers on CPUs 0-15
+point                   base text-tokens/s  head text-tokens/s  speedup  checks
+whole sample                   4,151,893.3         9,972,255.1    2.402  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 2.402 (+140.2%, 1 points outside noise)
+[compare] wrote /localscratch/nmaxime.29861631.0/reference-x-opt-hf-team-stack-5/results/qwen3-4b-tokenization-cpu16/result.json
+run exit code: 0
+qwen3-4b-tokenization-cpu16: base db5cca3f2f52, head 4cd622e73967
+CPU only: 16 map workers on CPUs 0-15
+point                   base text-tokens/s  head text-tokens/s  speedup  checks
+whole sample                   4,151,893.3         9,972,255.1    2.402  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 2.402 (+140.2%, 1 points outside noise)
+
+result:
+  metric: text-tokens per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: text-tokens/s
+  repeats: 5
+  baseline: 4151893.3
+  value: 9972255.1
+  conditions: 'reference row qwen3-4b-tokenization-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers
+    on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 5 interleaved repeats
+    per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 2.4019 (+140.19%): the geometric mean of the speedups of
+    the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat:
+    inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head''s
+    warm-up launch: whole sample 47.2/32.5, 50.1. Seconds the head''s median saves in the clock and from launch to exit: whole
+    sample 14.6/14.7. The head''s warm-up launch in the clock over its measured median: whole sample 1.02. CPU seconds in
+    the clock per pinned CPU and second, the median base/head: whole sample 0.74/0.83 by process tree, -/- by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 4151893.3
+    value: 9972255.1
+
+report exit code: 0
+################ opt-hf | measured checkout: 863cc83f opt-hf: run.minutes 2.1 from an empty cache, with the base's digest matched | base: db5cca3f2f529557a50dc9c76d116469dfbbdb32 | load average: 4.29 23.20 86.87
+================ opt-hf | qwen3-4b-tokenization-cpu16 ================
+/usr/local/lib/python3.12/dist-packages/torch/cuda/__init__.py:1061: UserWarning: Can't initialize NVML
+  raw_cnt = _raw_device_count_nvml()
+[compare] scratch root /localscratch/nmaxime.29861631.0/reference-opt-hf (from --root)
+[compare] qwen3-4b-tokenization-cpu16: 10 measured launches and 2 discarded warm-up launches, each a cold tokenization run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 392.00it/s]
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/warm-up-head
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/warm-up-base
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/base-1
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/head-1
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/head-2
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/base-2
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/base-3
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/head-3
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/head-4
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/base-4
+[compare] qwen3-4b-tokenization-cpu16 whole sample base in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/base-5
+[compare] qwen3-4b-tokenization-cpu16 whole sample head in /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/sample/head-5
+qwen3-4b-tokenization-cpu16: base db5cca3f2f52, head 863cc83f20ac
+CPU only: 16 map workers on CPUs 0-15
+point                   base text-tokens/s  head text-tokens/s  speedup  checks
+whole sample                   4,166,214.9         8,919,379.6    2.141  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 2.141 (+114.1%, 1 points outside noise)
+[compare] wrote /localscratch/nmaxime.29861631.0/reference-opt-hf/results/qwen3-4b-tokenization-cpu16/result.json
+run exit code: 0
+qwen3-4b-tokenization-cpu16: base db5cca3f2f52, head 863cc83f20ac
+CPU only: 16 map workers on CPUs 0-15
+point                   base text-tokens/s  head text-tokens/s  speedup  checks
+whole sample                   4,166,214.9         8,919,379.6    2.141  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 2.141 (+114.1%, 1 points outside noise)
+
+result:
+  metric: text-tokens per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: text-tokens/s
+  repeats: 5
+  baseline: 4166214.9
+  value: 8919379.6
+  conditions: 'reference row qwen3-4b-tokenization-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers
+    on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 5 interleaved repeats
+    per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 2.1409 (+114.09%): the geometric mean of the speedups of
+    the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat:
+    inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head''s
+    warm-up launch: whole sample 47.1/33.6, 39.3. Seconds the head''s median saves in the clock and from launch to exit: whole
+    sample 13.3/13.5. The head''s warm-up launch in the clock over its measured median: whole sample 1.01. CPU seconds in
+    the clock per pinned CPU and second, the median base/head: whole sample 0.74/0.80 by process tree, -/- by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 4166214.9
+    value: 8919379.6
+
+report exit code: 0
+total 496064
+drwxr-x--- 2 nmaxime nmaxime      4096 Dec  8 20:30 .
+drwxr-x--- 2 nmaxime nmaxime      4096 Dec  8 20:09 ..
+-rw-r----- 1 nmaxime nmaxime 507969365 Dec  8 20:30 results.tgz
+Tue 08 Dec 2026 08:30:56 PM EST
+CPUROWS_DONE
