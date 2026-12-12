@@ -6,37 +6,51 @@ update this file in the same commit as the manifest, and state no number here th
 ## Track
 
 - Track: ft-gpt-oss
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
+- Model: openai/gpt-oss-20b
+- Best-use tracks: none <!-- DRAFT: the participant decides whether to enter modal -->
 - Team lead: @maximenewman
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Branch of the public fork that holds the final code: <!-- DRAFT: to fill, for example ft-gpt-oss -->
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+gpt-oss-20b learns to write Triton kernels for PyTorch operations. In a tool loop it compiles, tests, benches and
+submits a kernel, and a grader checks the submitted kernel against the reference on shapes the model never sees. The
+base model often fails to submit at all, or writes host-side PyTorch instead of a kernel.
+
+Training runs in Halo throughout. SFT on 956 rows from gpt-oss-120b episodes comes first. Four rounds of offline GRPO
+follow, each on the model's own graded attempts at training tasks with a pass or fail reward and a mean_center group
+advantage. Each adapter is merged into bf16 with stochastic rounding. The last round trained 2,158 completions in 271
+groups over 68 steps. The 37 held-out tasks never enter training, and generated tasks whose op set matches a held-out
+one are dropped.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+On 36 held-out tasks with 4 attempts each, the trained model passes 115 of 144 and the released model 36. An attempt
+that ends without a submit is graded on its last kernel that passed test, for both models. The model's own submits
+alone give 100 against 13, and 33 of 36 tasks have a pass against 22.
+
+Settings: up to 12 turns, medium reasoning effort, temperature 1.0, 30,000 max tokens, training seed 0. Each model ran
+once under this rule, in separate launches. The base is the MXFP4 checkpoint graded on an H200, and the trained model
+is bf16 graded on an H100. A second run of the trained model read 116, and the lower run is reported.
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+# DRAFT: run.command is empty until the eval harness is on this branch
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+It needs 2 H100 GPUs on one node: one serves the model with vLLM and the other grades.
+<!-- DRAFT: minutes once the command is fixed -->
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+<!-- DRAFT: the participant names reused published work; builds_on is empty until then. -->
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+The base and the trained model were each measured once under the rule, on different grading GPUs and weight formats,
+so the rule's three repeats are not met. A pass means correct on hidden shapes, not faster than torch.compile. In
+paired evals, rounds 3 and 4 were each level with the round before.
 
 ## Acknowledgment
 

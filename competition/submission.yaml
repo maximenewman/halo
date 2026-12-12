@@ -31,10 +31,15 @@ track: "ft-gpt-oss"
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: ""
+title: "gpt-oss-20b post-trained with Halo to write Triton kernels that pass grading on hidden shapes"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: ""
+description: "gpt-oss-20b writes a Triton kernel for a PyTorch operation in a multi-turn tool loop (compile, test, bench,
+  submit), and a grader checks the submitted kernel against the reference on input shapes the model never sees. Training
+  is Halo end to end: SFT on gpt-oss-120b teacher episodes, then four rounds of offline GRPO
+  (scripts/training/grpo/offline.py) on the model's own graded attempts at training tasks, with a binary pass reward
+  and a mean_center group advantage, each adapter merged into bf16 with stochastic rounding. The 37 held-out tasks never
+  enter training, and generated tasks whose op set matches a held-out one are dropped."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -56,8 +61,8 @@ base_commit: "e4048dd7cbbfbc71dacf58281fa0f9063675af9f"
 run:
   command: ""       # ONE command that reproduces your result
   config: ""        # path of the configuration it uses, if any
-  gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
+  gpus: 2           # GPUs it needs, 1 to 8, on one node
+  hardware: "H100"  # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
   minutes: null     # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
@@ -68,18 +73,25 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
+  metric: "held-out kernel attempts that pass hidden-shape grading"  # what you measured, for example "tokens per second per GPU" or "task success"
+  unit: "passes of 144"
+  baseline: 36    # headline number WITHOUT your change (base commit, or the base model)
+  value: 115        # the same WITH it
+  repeats: 1        # how many times you measured each side. At least 3.
+  seed: 0
+  conditions: "36 held-out tasks x 4 attempts (kb-16090-reduce_prod reported apart), up to 12 turns each, medium
+    reasoning effort, temperature 1.0, top_p 1.0, 30,000 max tokens, timing arm. An attempt that ends without a submit
+    is graded on its last kernel that passed test, for both models. Same eval code and settings, separate launches:
+    the base is the released MXFP4 checkpoint, graded on an H200; the trained model is bf16, graded on an H100. A
+    second run of the trained model on 2x H100 NVL read 116; the lower run is reported."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  points:           # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+    - {label: "passes of 144, auto-submit rule", baseline: 36, value: 115}
+    - {label: "passes of 144, submitted by the model itself", baseline: 13, value: 100}
+    - {label: "held-out tasks with a pass, of 36, auto-submit rule", baseline: 22, value: 33}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -108,7 +120,11 @@ finetune:
   command: ""           # the training command you ran. Its seed goes in result.seed.
   dataset: ""           # where your FULL training dataset is, on HuggingFace
   dataset_code: ""      # path of the code that generated it
-  generated_with: []    # models that generated the data, each as "<service>: <model>"
+  generated_with:       # models that generated the data, each as "<service>: <model>"
+    - "DeepInfra: openai/gpt-oss-120b"
+    - "Modal: gpt-oss-20b, the team's SFT and RL checkpoints"
+    - "rorqual and nibi (Digital Research Alliance of Canada): gpt-oss-20b, the team's RL round 2 checkpoint"
+    - "Hugging Face Jobs: gpt-oss-20b, the team's R3-SR checkpoint"
   eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
@@ -156,10 +172,17 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
 artifacts: []       # paths with logs, traces or profiles
-agents: []          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: ""           # free form: anything else the judges should know
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
+agents:            # coding agents used: - {name: "Claude Code", model: "..."}
+  - {name: "Claude Code", model: "Claude Opus 5.5"}
+notes: "Training chain: SFT round 2 (956 rows from gpt-oss-120b episodes) -> RL rounds 1 and 2 -> RL round 3, its adapter
+  merged into round 2 with stochastic rounding (R3-SR) -> RL round 4 on R3-SR: 271 groups, 2,158 completions, 68
+  steps, LoRA r 32, lr 1e-5, one H200. In one earlier eval without the auto-submit rule, the base passed 9 of 144, SFT
+  round 2 68, RL round 1 89 and RL round 2 101; rounds 3 and 4 were each level with the round before in paired evals."           # free form: anything else the judges should know
+limitations: "The base and the trained model were evaluated in separate launches, once each under the rule, on
+  different grading GPUs and weight formats; the rule's three repeats are not met. A pass means correct on hidden
+  shapes, not faster: on four of seven showcase tasks torch.compile of the reference is faster at the largest shape.
+  Three of the 36 held-out tasks have no pass in the reported run."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra: {model: "openai/gpt-oss-20b", candidate: "RL round 4 (r4-sr-seed0)"}  # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
