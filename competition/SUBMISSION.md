@@ -25,6 +25,9 @@ one are dropped.
 
 ## Result
 
+PROVISIONAL: single runs, to be replaced by the paired final evaluation (both models in one job, 3 repeats each,
+the same generation and grading seeds at each repeat). The manifest's result stays empty until then.
+
 On 36 held-out tasks with 4 attempts each, the trained model passes 115 of 144 and the released model 36. An attempt
 that ends without a submit is graded on its last kernel that passed test, for both models. The model's own submits
 alone give 100 against 13, and 33 of 36 tasks have a pass against 22.
@@ -48,9 +51,10 @@ It needs 2 H100 GPUs on one node: one serves the model with vLLM and the other g
 
 ## Limits
 
-The base and the trained model were each measured once under the rule, on different grading GPUs and weight formats,
-so the rule's three repeats are not met. A pass means correct on hidden shapes, not faster than torch.compile. In
-paired evals, rounds 3 and 4 were each level with the round before.
+So far the base and the trained model were each measured once under the rule, on different grading GPUs and weight
+formats; the three repeats the rules require come from the paired final evaluation, which is not run yet. A pass
+means correct on hidden shapes, not faster than torch.compile. In paired evals, rounds 3 and 4 were each level with
+the round before.
 
 ## Acknowledgment
 

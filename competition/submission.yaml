@@ -75,23 +75,21 @@ run:
 result:
   metric: "held-out kernel attempts that pass hidden-shape grading"  # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "passes of 144"
-  baseline: 36    # headline number WITHOUT your change (base commit, or the base model)
-  value: 115        # the same WITH it
-  repeats: 1        # how many times you measured each side. At least 3.
+  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
+  value: null       # the same WITH it
+  repeats: 3        # how many times you measured each side. At least 3.
   seed: 0
-  conditions: "36 held-out tasks x 4 attempts (kb-16090-reduce_prod reported apart), up to 12 turns each, medium
-    reasoning effort, temperature 1.0, top_p 1.0, 30,000 max tokens, timing arm. An attempt that ends without a submit
-    is graded on its last kernel that passed test, for both models. Same eval code and settings, separate launches:
-    the base is the released MXFP4 checkpoint, graded on an H200; the trained model is bf16, graded on an H100. A
-    second run of the trained model on 2x H100 NVL read 116; the lower run is reported."    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "PENDING the paired final evaluation: the base model and the trained model in one job, 3 repeats
+    each, the same generation and hidden-shape grading seeds for both models at each repeat. 36 held-out tasks x 4
+    attempts (kb-16090-reduce_prod reported apart), up to 12 turns each, medium reasoning effort, temperature 1.0,
+    top_p 1.0, 30,000 max tokens, timing arm. An attempt that ends without a submit is graded on its last kernel that
+    passed test, for both models. baseline, value and points stay empty until that evaluation measures them; the
+    earlier single-run numbers are in SUBMISSION.md as provisional."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points:           # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
-    - {label: "passes of 144, auto-submit rule", baseline: 36, value: 115}
-    - {label: "passes of 144, submitted by the model itself", baseline: 13, value: 100}
-    - {label: "held-out tasks with a pass, of 36, auto-submit rule", baseline: 22, value: 33}
+  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
