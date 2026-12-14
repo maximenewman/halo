@@ -121,11 +121,12 @@ finetune:
   dataset: ""           # where your FULL training dataset is, on HuggingFace
   dataset_code: ""      # path of the code that generated it
   generated_with:       # models that generated the data, each as "<service>: <model>"
-    - "DeepInfra: openai/gpt-oss-120b"
+    - "OpenRouter, pinned to the DeepInfra provider: openai/gpt-oss-120b"
     - "OpenAI: GPT-6.2 Sol, the kernels whose first half hints 20 of RL round 3's 69 groups"
     - "Modal: gpt-oss-20b, the team's SFT and RL checkpoints"
     - "rorqual and nibi (Digital Research Alliance of Canada): gpt-oss-20b, the team's RL round 2 checkpoint"
     - "Hugging Face Jobs: gpt-oss-20b, the team's R3-SR checkpoint"
+    - "Brev: gpt-oss-20b, the team's RL round 4 checkpoint (round 6.1's repair samples)"
   eval_command: "bash skills/agora/cluster/heldout_eval.sh <model Hub id or directory> <seed: 1, 2 or 3>"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "skills/agora/results/hill-climb-28780657/tasks.jsonl"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
