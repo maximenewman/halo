@@ -141,7 +141,7 @@ finetune:
     - "Brev: gpt-oss-20b, the team's RL round 4 checkpoint (round 6.1's repair samples)"
   eval_command: "bash skills/agora/cluster/heldout_eval.sh <model Hub id or directory> <seed: 1, 2 or 3>"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "skills/agora/results/hill-climb-28780657/tasks.jsonl"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
+  post: "https://x.com/drmetalfingers/status/2132364546010722705"              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
 # ------------------------------------------------------------------------------------------------------------
