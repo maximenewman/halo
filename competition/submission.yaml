@@ -122,6 +122,7 @@ finetune:
   dataset_code: ""      # path of the code that generated it
   generated_with:       # models that generated the data, each as "<service>: <model>"
     - "DeepInfra: openai/gpt-oss-120b"
+    - "OpenAI: GPT-6.2 Sol, the kernels whose first half hints 20 of RL round 3's 69 groups"
     - "Modal: gpt-oss-20b, the team's SFT and RL checkpoints"
     - "rorqual and nibi (Digital Research Alliance of Canada): gpt-oss-20b, the team's RL round 2 checkpoint"
     - "Hugging Face Jobs: gpt-oss-20b, the team's R3-SR checkpoint"
