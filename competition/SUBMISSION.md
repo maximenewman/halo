@@ -14,7 +14,8 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-gpt-oss-20b learns to write Triton kernels for PyTorch operations. In a tool loop it compiles, tests, benches and
+intima-20b is gpt-oss-20b post-trained to write Triton kernels for PyTorch operations (it is round R6.1 in our
+logs). In a tool loop it compiles, tests, benches and
 submits a kernel, and a grader checks the submitted kernel against the reference on shapes the model never sees. The
 base model often fails to submit at all, or writes host-side PyTorch instead of a kernel.
 

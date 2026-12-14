@@ -31,10 +31,10 @@ track: "ft-gpt-oss"
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "gpt-oss-20b post-trained with Halo to write Triton kernels that pass grading on hidden shapes"
+title: "intima-20b: gpt-oss-20b post-trained with Halo to write Triton kernels that pass grading on hidden shapes"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "gpt-oss-20b writes a Triton kernel for a PyTorch operation in a multi-turn tool loop (compile, test, bench,
+description: "intima-20b (gpt-oss-20b post-trained with Halo, round R6.1 in our logs) writes a Triton kernel for a PyTorch operation in a multi-turn tool loop (compile, test, bench,
   submit), and a grader checks the submitted kernel against the reference on input shapes the model never sees. Training
   is Halo end to end: SFT on gpt-oss-120b teacher episodes, then offline GRPO (scripts/training/grpo/offline.py) on the
   model's own graded attempts at training tasks, with a mean_center group advantage. In rounds 1 to 4 a failing kernel
@@ -126,11 +126,11 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "halo-maxime-saad/gpt-oss-20b-r6.1-kernels"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "halo-maxime-saad/intima-20b"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
   recipe: "competition/recipe/r6.1-grpo.yaml"            # path of the Halo config you trained with
   command: "torchrun --nproc_per_node=1 --master_port=29511 scripts/training/grpo/offline.py competition/recipe/r6.1-grpo.yaml"           # the training command you ran. Its seed goes in result.seed.
-  dataset: "halo-maxime-saad/gpt-oss-20b-r6.1-kernels-data"           # where your FULL training dataset is, on HuggingFace
+  dataset: "halo-maxime-saad/intima-20b-data"           # where your FULL training dataset is, on HuggingFace
   dataset_code: "competition/recipe/README.txt"      # path of the code that generated it
   generated_with:       # models that generated the data, each as "<service>: <model>"
     - "OpenRouter: openai/gpt-oss-120b, pinned to DeepInfra for round 1 and the generated-task pilot; the run on the remaining generated tasks was not pinned and went through nine providers: AkashML, Amazon Bedrock, BaseTen, CoreWeave, Crusoe, Parasail, PrimeIntellect, SambaNova and Together"
