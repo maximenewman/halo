@@ -4,6 +4,8 @@ What ran
 - One job on one Brev box with two H100 NVL GPUs: vLLM on one, the grader on the other.
 - Code: eval ref 50877ba42dec8484109debccb3c263b9ae4f72fa, launcher final_eval.sh. After the reboot the job was
   resumed by the launcher of 380e0abe with RESUME=1, on the same plan and seeds.
+- The base was downloaded as openai/gpt-oss-20b at revision 6cee5e81ee83917806bbde320786a8fb61efebee, as its
+  Hugging Face download metadata on the box records.
 - Models, as env.txt hashes them: gpt-oss-20b 6a294973ce982ca7, R6.1 r6.1-sr-seed0 14f5cd208951f239. Each is the
   first 16 hex digits of the sha256 over the model's safetensors.
 - 37 held-out tasks x 4 attempts = 148 episodes per run, 3 repeats per model, both models on the same seeds within a
