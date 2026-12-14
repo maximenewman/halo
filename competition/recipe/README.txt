@@ -110,9 +110,17 @@ the commit that ran. Stochastic-rounding merges use skills/agora/cluster/merge_a
               option-b/ and split/ files of r6-counts-20261212 at 08a4b127, are not in this branch.
             Samples: brev-evals-20261212/scripts/r6_job.sh (run r6) on the same box, 8 one-turn replies from
               r4-sr-seed0 at each of the 73 histories, through skills/agora/cluster/kernel_env_eval.sbatch and
-              kernel_env_eval.py at 3e53c46e. This branch holds both at a later version (6ac7ef81's), which adds an
-              opt-in seed schedule. The job ran a copy of r6_job.sh that held 0039b80d's change; 08a4b127's version
-              adds only a path for ROUND >= 1, which run r6 does not take.
+              kernel_env_eval.py at 3e53c46e. This branch holds both as 6ac7ef81 (the final eval) left them, their
+              only change since 3e53c46e. Its additions are opt-in: without SCHEDULE the sbatch passes no
+              --schedule and serves vLLM on GPU 0 as before (VLLM_GPU defaults to 0), and kernel_env_eval.py writes
+              branch rows before its schedule code, so they carry history only and the --num_samples check, which
+              needs scheduled rows, never fires. An unscheduled run such as R6.1's samples and grades as 3e53c46e's
+              did. It differs in two records only: env.txt gains the line "schedule none vllm gpu 0", and each
+              trajectory's info gains eval_seeds (attempt null, grading the environment's own random seed). The
+              script also imports seed_schedule.py, which this branch holds. r6_job.sh sets REF=3e53c46e, the commit
+              the sbatch checks out and runs kernel_env_eval.py from, so a redo with this branch's version sets REF
+              to a commit of this branch. The job ran a copy of r6_job.sh that held 0039b80d's change; 08a4b127's
+              version adds only a path for ROUND >= 1, which run r6 does not take.
             Grades: r6_requests.py, r6_grade.py (the grader in skills/assay, as this branch holds it, the same at
               3e53c46e and 08a4b127), r6_groups.py and r6_samples.py.
             Rows: r6_rows.py (it imports r6_corrections.py, r6_groups.py, r6_requests.py and grpo_rows.py),
