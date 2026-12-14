@@ -1,0 +1,54 @@
+# SFT round 2. NOT the lineage run's own config: the lineage model (Modal app kernel-sft, run r2, model sft-r2) trained
+# on Modal through skills/assay/modal/kernel_sft.py on one H100 in 1,106 s, and its sft.yaml and env.txt sit on a Modal
+# volume that can no longer be read. This file is the config of its twin, nibi Slurm job 29872230 (one H100 80GB HBM3,
+# Halo code f9592fa14f82bb934a9a841eef2fb191b3f761ae), which trained the same rows; RL round 1 started from the Modal
+# model, not from the twin. kernel_sft.py at 712a3645 renders exactly this recipe with its defaults (epochs 2, lr 1e-4,
+# r 16, accumulate 8, max_length 32768) apart from paths; whether the Modal launch overrode any default, or used the Hub
+# base or the clusters' bf16 base, is not recorded anywhere found.
+# Command, in kernel_sft.sbatch (twin) and kernel_sft.py (Modal) alike:
+#   torchrun --nproc_per_node=1 --master_port=29511 scripts/training/sft.py <this file>
+# Parent: openai/gpt-oss-20b in bf16.
+# Rows: 1-sft-r2/sft-r2-rows.jsonl of the dataset, 956 rows,
+#   sha256 1fd3b9022e04736b4047142aea6c461a14b663af4a6038ecccf7a582aa3a708f (the twin's env.txt: 1fd3b9022e04736b).
+# The /localscratch paths are the twin node's copies of the base and the rows; <me> stands for the cluster user name.
+# Below this block is the twin's file, byte for byte.
+
+model_name_or_path: /localscratch/<me>.29872230.0/sft/base
+dataset:
+- /localscratch/<me>.29872230.0/sft/rows.jsonl
+conversation_field: messages
+tools_field: tools
+reasoning_effort_field: reasoning_effort
+chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+force_chat_template: true
+train_on_completions_only: true
+train_on_last_assistant_only: true
+assistant_message_template: "<|start|>assistant"
+attn_implementation: flex_attention
+reset_sinks: false
+moe_balancing: none
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_up_proj, down_proj]
+merge_expert_lora_on_save: true
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 2
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 0.05
+max_length: 32768
+output_dir: /localscratch/<me>.29872230.0/sft/run
+save_only_model: true
+save_strategy: epoch
+logging_steps: 1
+logging_first_step: true
+liger_kernel_config:
+  fused_linear_cross_entropy: true
+report_to: none
+dataloader_num_workers: 1
+seed: 0

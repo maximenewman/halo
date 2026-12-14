@@ -1,0 +1,55 @@
+# RL round 4 (run r4-train2): offline GRPO from R3-SR. Its adapter, merged into R3-SR with stochastic rounding (seed 0),
+# is r4-sr-seed0, the parent of R6.1.
+# Where: Hugging Face Jobs, one NVIDIA H200, train-env.txt dated 2026-12-10 15:52:13 UTC, 968.7 s, 68 steps.
+# Halo code 8acdf93f4cda761d53874272174a7a96cdf8191c (branch tmp/rl-r4); the Hugging Face training job
+# (skills/agora/hf/train_job.sh) ran: torchrun --nproc_per_node=1 --master_port=29511 scripts/training/grpo/offline.py <this file>
+# Parent: R3-SR (models/sft-rl-r3-sr in the team's bucket).
+# Rows: 5-rl-r4/rl-r4-rows.jsonl of the dataset, 271 groups,
+#   sha256 2e5336047c6f7429c2153209f6a7ed48cac0ea018f999c962044f128fbee052a (train-env.txt: 2e5336047c6f7429).
+# /tmp/sft is the job's local copy of the base and the rows.
+# Below this block is the file the run wrote, byte for byte.
+
+model_name_or_path: /tmp/sft/base
+dataset:
+- /tmp/sft/rows.jsonl
+tools_field: tools
+reasoning_effort_field: reasoning_effort
+chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+force_chat_template: true
+attn_implementation: flex_attention
+reset_sinks: false
+moe_balancing: none
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_up_proj, down_proj]
+merge_expert_lora_on_save: true
+advantage_method: mean_center
+drop_degenerate_groups: true
+loss_type: dapo
+policy_gradient_formulation: reinforce
+kl_beta: 0.0
+min_log_prob: null
+use_chunked_grpo_logprobs: true
+max_prompt_length: 8192
+max_completion_length: 30000
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 32
+num_train_epochs: 1
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1e-5
+lr_scheduler_type: constant
+warmup_steps: 0
+generate_eval_examples: false
+eval_strategy: "no"
+remove_unused_columns: false
+output_dir: /tmp/sft/run
+save_only_model: true
+save_strategy: epoch
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 1
+seed: 0

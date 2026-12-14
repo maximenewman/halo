@@ -116,10 +116,10 @@ optimization:
 finetune:
   checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
+  recipe: "competition/recipe/r6.1-grpo.yaml"            # path of the Halo config you trained with
+  command: "torchrun --nproc_per_node=1 --master_port=29511 scripts/training/grpo/offline.py competition/recipe/r6.1-grpo.yaml"           # the training command you ran. Its seed goes in result.seed.
   dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
+  dataset_code: "competition/recipe/README.txt"      # path of the code that generated it
   generated_with:       # models that generated the data, each as "<service>: <model>"
     - "OpenRouter, pinned to the DeepInfra provider: openai/gpt-oss-120b"
     - "OpenAI: GPT-6.2 Sol, the kernels whose first half hints 20 of RL round 3's 69 groups"

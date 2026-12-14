@@ -1,0 +1,56 @@
+# R6.1, RL round 6.1: the last training stage of the submitted gpt-oss-20b (track ft-gpt-oss).
+# Where: one NVIDIA H100 NVL on a Brev box, 2026-12-13 00:58 to 01:05 UTC, 10 optimizer steps at accumulate 32.
+# Halo code 8acdf93f4cda761d53874272174a7a96cdf8191c (branch tmp/rl-r4) in public.ecr.aws/whitecircle/halo:hopper-1.3.0;
+# recipe and data scripts at 08a4b127 (branch work): r6_loop.sh ran skills/agora/cluster/kernel_train_docker.sh, which
+# wrote this file with kernel_train_yaml.sh and ran
+#   torchrun --nproc_per_node=1 --master_port=29511 scripts/training/grpo/offline.py <this file>
+# Parent: r4-sr-seed0, RL round 4's adapter merged into R3-SR with stochastic rounding, seed 0.
+# Rows: 6-rl-r6.1/rows.jsonl of the dataset, 44 groups, 319 completions,
+#   sha256 53dbde31e2a820117c749ee2e9f39f3e5c3fda0117c7e122f5a74232e4a2595e (train-env.txt: 53dbde31e2a82011).
+# The /data paths are the box's: train/base linked to /data/halo-competition/data/models/r4-sr-seed0, and
+# train/rows.jsonl was a copy of the rows above. Below this block is the file the run wrote, byte for byte.
+
+model_name_or_path: /data/halo-competition/data/r6/round-1/train/base
+dataset:
+- /data/halo-competition/data/r6/round-1/train/rows.jsonl
+tools_field: tools
+reasoning_effort_field: reasoning_effort
+chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+force_chat_template: true
+attn_implementation: flex_attention
+reset_sinks: false
+moe_balancing: none
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_up_proj, down_proj]
+merge_expert_lora_on_save: true
+advantage_method: mean_center
+drop_degenerate_groups: true
+loss_type: dapo
+policy_gradient_formulation: reinforce
+kl_beta: 0.0
+min_log_prob: null
+use_chunked_grpo_logprobs: true
+max_prompt_length: 8192
+max_completion_length: 30000
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 32
+num_train_epochs: 1
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1e-5
+lr_scheduler_type: constant
+warmup_steps: 0
+generate_eval_examples: false
+eval_strategy: "no"
+remove_unused_columns: false
+output_dir: /data/halo-competition/data/r6/round-1/train/run
+save_only_model: true
+save_strategy: epoch
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 1
+seed: 0

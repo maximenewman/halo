@@ -1,0 +1,56 @@
+# RL round 3: offline GRPO from RL round 2. Its adapter, merged onto round 2 by skills/agora/cluster/merge_adapter_sr.py
+# with stochastic rounding (seed 0), is R3-SR, the parent of round 4.
+# Where: rorqual (Digital Research Alliance of Canada), Slurm job 28967703, one H100 80GB HBM3, 667.6 s, 37 steps.
+# Launcher skills/agora/cluster/kernel_sft.sbatch, METHOD=grpo; the job records the commit of the Halo checkout it
+# trained from, 128d3c8082cf82e07f70d2a480d10363387e0e1c (branch tmp/rl-r3b), not the sbatch file's own. It ran
+#   torchrun --nproc_per_node=1 --master_port=29511 scripts/training/grpo/offline.py <this file>
+# Parent: sft-rl-r2-lr1e5, RL round 2's model.
+# Rows: 4-rl-r3/rl-r3-rows.jsonl of the dataset, 69 groups,
+#   sha256 45c40aa9e8529999bd8fef16c89b3187a0bd895a9d60e605e2fa4423236ffe56 (the job's env.txt: 45c40aa9e8529999).
+# The /localscratch paths are the node's copies of the base and the rows; <me> stands for the cluster user name.
+# Below this block is the job's file, byte for byte.
+
+model_name_or_path: /localscratch/<me>.28967703.0/sft/base
+dataset:
+- /localscratch/<me>.28967703.0/sft/rows.jsonl
+tools_field: tools
+reasoning_effort_field: reasoning_effort
+chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+force_chat_template: true
+attn_implementation: flex_attention
+reset_sinks: false
+moe_balancing: none
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_up_proj, down_proj]
+merge_expert_lora_on_save: true
+advantage_method: mean_center
+drop_degenerate_groups: true
+loss_type: dapo
+policy_gradient_formulation: reinforce
+kl_beta: 0.0
+min_log_prob: null
+use_chunked_grpo_logprobs: true
+max_prompt_length: 8192
+max_completion_length: 30000
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 32
+num_train_epochs: 1
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1e-5
+lr_scheduler_type: constant
+warmup_steps: 0
+generate_eval_examples: false
+eval_strategy: "no"
+remove_unused_columns: false
+output_dir: /localscratch/<me>.28967703.0/sft/run
+save_only_model: true
+save_strategy: epoch
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 1
+seed: 0
