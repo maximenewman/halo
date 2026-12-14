@@ -7,10 +7,11 @@ update this file in the same commit as the manifest, and state no number here th
 
 - Track: ft-gpt-oss
 - Model: openai/gpt-oss-20b
-- Best-use tracks: none <!-- DRAFT: the participant decides whether to enter modal -->
+- Best-use tracks: none
 - Team lead: @maximenewman
 - Team: @maximenewman and @saadu7 on GitHub; Maxime910 and saadu1 on Hugging Face
-- Branch of the public fork that holds the final code: <!-- DRAFT: to fill, for example ft-gpt-oss -->
+- Branch of the public fork that holds the final code: ft-gpt-oss, https://github.com/maximenewman/halo/tree/ft-gpt-oss
+- Writeup: https://huggingface.co/spaces/halo-maxime-saad/umutima-20b-writeup
 
 ## What changed and why
 
@@ -51,11 +52,13 @@ stopped run counts no attempt. The logs are in competition/results/final-eval-20
 ## How to reproduce
 
 ```bash
-# DRAFT: run.command is empty until the eval harness is on this branch
+bash skills/agora/cluster/heldout_eval.sh halo-maxime-saad/umutima-20b 1
 ```
 
-It needs 2 H100 GPUs on one node: one serves the model with vLLM and the other grades.
-<!-- DRAFT: minutes once the command is fixed -->
+It needs 2 H100 GPUs on one node: one serves the model with vLLM and the other grades. The last argument is the
+repeat, 1, 2 or 3; openai/gpt-oss-20b in place of the model scores the base. One repeat of umutima-20b took about 59
+minutes on two H100 NVL, without the model download. The agents' sessions, with secrets removed, are in
+competition/trajectories.tar.gz.
 
 ## What it builds on
 

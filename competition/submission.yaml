@@ -63,11 +63,11 @@ base_commit: "e4048dd7cbbfbc71dacf58281fa0f9063675af9f"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result
+  command: "bash skills/agora/cluster/heldout_eval.sh halo-maxime-saad/umutima-20b 1"       # ONE command that reproduces your result
   config: ""        # path of the configuration it uses, if any
   gpus: 2           # GPUs it needs, 1 to 8, on one node
   hardware: "H100"  # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: null     # how long the command takes on that hardware
+  minutes: 59     # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -178,7 +178,7 @@ final_review: false
 #   3. Upload the archive to a Hugging Face repository, public by your final submission, and list its
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
-trajectories: []
+trajectories: ["competition/trajectories.tar.gz"]
 builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
 writeup: "https://huggingface.co/spaces/halo-maxime-saad/umutima-20b-writeup"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
@@ -199,7 +199,10 @@ notes: "Training chain: SFT round 2 (956 rows from gpt-oss-120b episodes) -> RL 
   (episode-level credit), R6.2 (76 of 152 on those histories) and R6.2b (78). Final eval per task, 36 tasks with 12
   attempts per model: R6.1's pass rate beats the base's on 33 tasks, ties on 3 and trails on none (two-sided sign test
   p = 2.3e-10); the mean per-task gain is 55.8 points, 95% interval 48.1 to 62.7 by a task bootstrap of 100,000
-  resamples, and 58.6 points (49.5 to 66.9) counting only the model's own submits."           # free form: anything else the judges should know
+  resamples, and 58.6 points (49.5 to 66.9) counting only the model's own submits. run.minutes: one repeat of umutima-20b took 57.9,
+  58.2 and 58.4 minutes on two H100 NVL in the final eval (final_eval.sh, the same settings as heldout_eval.sh),
+  without the model download; one repeat of the base model took 29.7 to 39.5 minutes. Repeats 2 and 3 are the
+  same command with 2 or 3 as its last argument."           # free form: anything else the judges should know
 limitations: "A pass means correct on hidden shapes, not faster: on four of seven showcase tasks torch.compile of the
   reference is faster at the largest shape. The held-out tasks also served to choose between checkpoints during
   development, so the result measures fresh seeds on familiar tasks; generalization to unseen tasks is not measured.
