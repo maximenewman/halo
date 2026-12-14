@@ -1,0 +1,43 @@
+family       task                                n sub pass    best  statuses
+activation   gptoss-swiglu-clamped               4   4    4   5.737  {'pass': 4} fallback_passes=0 calls=17 capped=0 errors=0 text_calls=0 no_call=0 compiled=16/17
+kernelbook-l1 kb-0-sum_aggregator                 4   3    3    0.23  {'pass': 3, 'no submit': 1} fallback_passes=1 calls=34 capped=0 errors=0 text_calls=1 no_call=0 compiled=19/34
+kernelbook-l1 kb-11260-batch_norm_edge            4   4    4   2.124  {'pass': 4} fallback_passes=2 calls=39 capped=0 errors=0 text_calls=0 no_call=0 compiled=38/39
+kernelbook-l1 kb-11580-interpolate                4   4    4   0.698  {'pass': 4} fallback_passes=2 calls=40 capped=0 errors=0 text_calls=0 no_call=0 compiled=31/40
+kernelbook-l1 kb-12450-f_log_sigmoid_test         4   4    4   1.024  {'pass': 4} fallback_passes=0 calls=20 capped=0 errors=0 text_calls=0 no_call=0 compiled=20/20
+kernelbook-l1 kb-1250-channel_replicate           4   4    3   2.129  {'pass': 3, 'refused': 1} fallback_passes=0 calls=23 capped=0 errors=0 text_calls=0 no_call=0 compiled=18/23
+kernelbook-l1 kb-1330-lambda_layer                4   4    4   1.346  {'pass': 4} fallback_passes=1 calls=24 capped=0 errors=0 text_calls=0 no_call=0 compiled=22/24
+kernelbook-l1 kb-13380-metric_calc_layer          4   3    3   1.334  {'no submit': 1, 'pass': 3} fallback_passes=0 calls=26 capped=0 errors=0 text_calls=0 no_call=0 compiled=19/26
+kernelbook-l1 kb-13710-quantization               4   4    4   0.999  {'pass': 4} fallback_passes=2 calls=44 capped=0 errors=0 text_calls=0 no_call=0 compiled=35/44
+kernelbook-l1 kb-14540-clipping                   4   2    2   1.423  {'no submit': 2, 'pass': 2} fallback_passes=0 calls=40 capped=0 errors=0 text_calls=0 no_call=0 compiled=35/40
+kernelbook-l1 kb-1470-chan_layer_norm             4   4    4   1.572  {'pass': 4} fallback_passes=0 calls=23 capped=0 errors=0 text_calls=0 no_call=0 compiled=16/23
+kernelbook-l1 kb-16070-asinh                      4   4    4   1.026  {'pass': 4} fallback_passes=0 calls=18 capped=0 errors=0 text_calls=0 no_call=0 compiled=18/18
+kernelbook-l1 kb-16080-cosh                       4   4    4   1.009  {'pass': 4} fallback_passes=0 calls=19 capped=0 errors=0 text_calls=0 no_call=0 compiled=19/19
+kernelbook-l1 kb-16090-reduce_prod                4   4    4   0.442  {'pass': 4} fallback_passes=1 calls=36 capped=0 errors=0 text_calls=0 no_call=0 compiled=25/36
+kernelbook-l1 kb-16110-sinh                       4   4    4   1.011  {'pass': 4} fallback_passes=0 calls=22 capped=0 errors=0 text_calls=0 no_call=0 compiled=21/22
+kernelbook-l1 kb-16240-healpix_avg_pool           4   4    4   2.163  {'pass': 4} fallback_passes=1 calls=28 capped=0 errors=0 text_calls=0 no_call=0 compiled=25/28
+kernelbook-l1 kb-1700-si_q_u                      4   4    4   2.009  {'pass': 4} fallback_passes=0 calls=19 capped=0 errors=0 text_calls=0 no_call=0 compiled=18/19
+kernelbook-l1 kb-18330-upsample2d                 4   3    3  13.995  {'no submit': 1, 'pass': 3} fallback_passes=1 calls=41 capped=0 errors=0 text_calls=0 no_call=0 compiled=34/41
+kernelbook-l1 kb-2540-tensor_sigmoid              4   4    4   1.024  {'pass': 4} fallback_passes=0 calls=26 capped=0 errors=0 text_calls=0 no_call=0 compiled=25/26
+kernelbook-l1 kb-3330-simple_cos_module           4   4    4   1.689  {'pass': 4} fallback_passes=0 calls=16 capped=0 errors=0 text_calls=0 no_call=0 compiled=16/16
+kernelbook-l1 kb-360-upsample_                    4   3    3  11.415  {'pass': 3, 'no submit': 1} fallback_passes=0 calls=32 capped=0 errors=0 text_calls=0 no_call=0 compiled=30/32
+kernelbook-l1 kb-3770-add_positional_encoding     4   4    4   1.268  {'pass': 4} fallback_passes=0 calls=17 capped=0 errors=0 text_calls=0 no_call=0 compiled=15/17
+kernelbook-l1 kb-3860-scaler                      4   4    4   2.294  {'pass': 4} fallback_passes=0 calls=19 capped=0 errors=0 text_calls=0 no_call=0 compiled=16/19
+kernelbook-l1 kb-4400-global_avg_pool2d           4   4    4   2.665  {'pass': 4} fallback_passes=0 calls=17 capped=0 errors=0 text_calls=0 no_call=0 compiled=16/17
+kernelbook-l1 kb-560-pad__pool                    4   4    3   1.899  {'pass': 3, 'refused': 1} fallback_passes=1 calls=25 capped=0 errors=0 text_calls=0 no_call=0 compiled=19/25
+kernelbook-l1 kb-580-binary_cross_entropy2_d      4   1    0    None  {'no submit': 3, 'wrong': 1} fallback_passes=0 calls=48 capped=0 errors=0 text_calls=0 no_call=0 compiled=40/48
+kernelbook-l1 kb-710-l2_norm                      4   4    4   2.216  {'pass': 4} fallback_passes=0 calls=16 capped=0 errors=0 text_calls=0 no_call=0 compiled=16/16
+kernelbook-l1 kb-780-upsample                     4   4    4   51.37  {'pass': 4} fallback_passes=1 calls=24 capped=0 errors=0 text_calls=0 no_call=0 compiled=16/24
+kernelbook-l1 kb-850-global_average_pooling       4   4    4  88.458  {'pass': 4} fallback_passes=0 calls=18 capped=0 errors=0 text_calls=0 no_call=0 compiled=16/18
+kernelbook-l1 kb-8680-simple_short_cut            4   3    3     1.5  {'pass': 3, 'no submit': 1} fallback_passes=1 calls=40 capped=0 errors=0 text_calls=0 no_call=0 compiled=28/40
+kernelbook-l1 kb-940-horizontal_max_pool2d        4   4    4    0.28  {'pass': 4} fallback_passes=1 calls=38 capped=0 errors=0 text_calls=0 no_call=0 compiled=35/38
+kernelbook-l1 kb-950-separable_conv2d             4   4    4   0.345  {'pass': 4} fallback_passes=2 calls=41 capped=0 errors=0 text_calls=0 no_call=0 compiled=26/41
+kernelbook-l1 kb-970-generator                    4   0    0    None  {'no submit': 4} fallback_passes=0 calls=41 capped=0 errors=0 text_calls=1 no_call=0 compiled=26/41
+kernelbook-l1 kb-9900-avg_pool_stride1            4   4    4   4.106  {'pass': 4} fallback_passes=0 calls=28 capped=0 errors=0 text_calls=0 no_call=0 compiled=25/28
+moe-experts  gptoss-moe-experts-bf16             4   2    1   0.048  {'no submit': 2, 'wrong': 1, 'pass': 1} fallback_passes=1 calls=43 capped=2 errors=0 text_calls=0 no_call=0 compiled=25/43
+moe-experts  gptoss-moe-experts-mxfp4            4   1    0    None  {'no submit': 3, 'refused': 1} fallback_passes=0 calls=19 capped=4 errors=0 text_calls=0 no_call=0 compiled=2/19
+moe-router   gptoss-router-topk                  4   4    4   4.631  {'pass': 4} fallback_passes=0 calls=29 capped=0 errors=0 text_calls=0 no_call=0 compiled=18/29
+family activation: geometric mean of best-of-n speedup, a task with no pass at 1.0x: 5.7367 over 1 tasks
+family kernelbook-l1: geometric mean of best-of-n speedup, a task with no pass at 1.0x: 2.0559 over 33 tasks
+family moe-experts: geometric mean of best-of-n speedup, a task with no pass at 1.0x: 1.0000 over 2 tasks
+family moe-router: geometric mean of best-of-n speedup, a task with no pass at 1.0x: 4.6311 over 1 tasks
+reasoning: 1077 of 1085 assistant turns carry any, median 1429 characters a turn

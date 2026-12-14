@@ -1,0 +1,13 @@
+schedule sha256 by model: base 07b3f6d01fba403d, r6.1 07b3f6d01fba403d
+base       r1: 35 of 144 under the auto-submit rule, 19 submitted by the model; 22 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 0}; 148 episodes
+r6.1       r1: 120 of 144 under the auto-submit rule, 103 submitted by the model; 33 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 4}; 148 episodes
+base       r2: 43 of 144 under the auto-submit rule, 19 submitted by the model; 23 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 1}; 148 episodes
+r6.1       r2: 116 of 144 under the auto-submit rule, 105 submitted by the model; 33 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 4}; 148 episodes
+base       r3: 32 of 144 under the auto-submit rule, 14 submitted by the model; 20 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 0}; 148 episodes
+r6.1       r3: 115 of 144 under the auto-submit rule, 97 submitted by the model; 33 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 3}; 148 episodes
+base: lowest 32, mean 36.67, highest 43 over 3 repeats [35, 43, 32]
+r6.1: lowest 115, mean 117.00, highest 120 over 3 repeats [120, 116, 115]
+repeat 1, same seeds: r6.1 - base = 85 passes
+repeat 2, same seeds: r6.1 - base = 73 passes
+repeat 3, same seeds: r6.1 - base = 83 passes
+conservative pair: r6.1 at its lowest repeat 115 against base at its highest 43, a difference of 72

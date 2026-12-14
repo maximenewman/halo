@@ -18,24 +18,27 @@ submits a kernel, and a grader checks the submitted kernel against the reference
 base model often fails to submit at all, or writes host-side PyTorch instead of a kernel.
 
 Training runs in Halo throughout. SFT on 956 rows from gpt-oss-120b episodes comes first. Four rounds of offline GRPO
-follow, each on the model's own graded attempts at training tasks with a mean_center group advantage. A failing
-kernel scores 0 and a passing one 0.2, rising to 1.0 with its speedup over the reference up to 4x. Adapters are merged
-into bf16, with stochastic rounding from round 3 on and Halo's round-to-nearest merge before that. The last round trained 2,158 completions in 271
-groups over 68 steps. The 37 held-out tasks never enter training, and generated tasks whose op set matches a held-out
-one are dropped.
+follow, each on the model's own graded attempts at training tasks with a mean_center group advantage: a failing kernel
+scores 0 and a passing one 0.2, rising to 1.0 with its speedup over the reference up to 4x. The fourth trained 2,158
+completions in 271 groups over 68 steps.
+
+The last round, R6.1, trains repairs: at training-task states just past a
+failing tool reply, the round-4 model samples 8 next turns, each graded on its own kernel, pass 1 and fail 0, and
+offline GRPO trains on those groups. Adapters are merged into bf16, with stochastic rounding from round 3 on and
+Halo's round-to-nearest merge before that. The 37 held-out tasks never enter training, and generated tasks whose op
+set matches a held-out one are dropped.
 
 ## Result
 
-PROVISIONAL: single runs, to be replaced by the paired final evaluation (both models in one job, 3 repeats each,
-the same generation and grading seeds at each repeat). The manifest's result stays empty until then.
+Both models ran in one job, 3 repeats each, with the same generation and grading seeds for both at each repeat. On
+36 held-out tasks with 4 attempts each per repeat, the trained model passes 351 of 432 attempts and the released model
+110: 120, 116 and 115 against 35, 43 and 32. An attempt that ends without a submit is graded on its last kernel that
+passed test, for both models. The model's own submits alone give 305 against 52. kb-16090-reduce_prod, reported
+apart, passes 11 of 12 against 1.
 
-On 36 held-out tasks with 4 attempts each, the trained model passes 115 of 144 and the released model 36. An attempt
-that ends without a submit is graded on its last kernel that passed test, for both models. The model's own submits
-alone give 100 against 13, and 33 of 36 tasks have a pass against 22.
-
-Settings: up to 12 turns, medium reasoning effort, temperature 1.0, 30,000 max tokens, training seed 0. Each model ran
-once under this rule, in separate launches. The base is the MXFP4 checkpoint graded on an H200, and the trained model
-is bf16 graded on an H100. A second run of the trained model read 116, and the lower run is reported.
+Settings: up to 12 turns, medium reasoning effort, temperature 1.0, top_p 1.0, 30,000 max tokens per reply, on one
+node with two H100 NVL GPUs. A GPU driver hang stopped one base run; it was rerun from the start on its seeds, and the
+stopped run counts no attempt. The logs are in competition/results/final-eval-20261214.
 
 ## How to reproduce
 
@@ -52,10 +55,11 @@ It needs 2 H100 GPUs on one node: one serves the model with vLLM and the other g
 
 ## Limits
 
-So far the base and the trained model were each measured once under the rule, on different grading GPUs and weight
-formats; the three repeats the rules require come from the paired final evaluation, which is not run yet. A pass
-means correct on hidden shapes, not faster than torch.compile. In paired evals, rounds 3 and 4 were each level with
-the round before.
+A pass means correct on hidden shapes, not faster: on four of seven showcase tasks torch.compile of the reference is
+faster at the largest shape. The held-out tasks also served to choose between checkpoints during development, so the
+result measures fresh seeds on familiar tasks; generalization to unseen tasks is not measured. In its 12 attempts per task the
+trained model never passed 3 of the 36 scored tasks, and the base never passed 7. In paired evals, rounds 3 and 4 were
+each level with the round before.
 
 ## Acknowledgment
 

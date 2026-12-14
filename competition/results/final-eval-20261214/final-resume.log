@@ -1,0 +1,37 @@
+resume launch 01:32:12, ref 50877ba42dec8484109debccb3c263b9ae4f72fa, box spend so far $28.03
+final eval resumed 2026-12-14T01:33:07Z, repeats 1 2 3, both models hash as recorded
+NVIDIA H100 NVL, 95830 MiB
+NVIDIA H100 NVL, 95830 MiB
+final-base-r1 kept: it ran on its planned seeds before the resume
+final-r6.1-r1 kept: it ran on its planned seeds before the resume
+repeat 1 done in 0 min, $28.12 so far
+final-r6.1-r2 kept: it ran on its planned seeds before the resume
+final-base-r2 start 01:33:07, cut after 150 min
+stopped leftover container ecb2b8990381
+stopped leftover container 7beae49f6bc7
+final-base-r2 end 02:11:38 exit 0
+repeat 2 done in 38 min, $31.77 so far
+final-base-r3 start 02:11:38, cut after 138 min
+stopped leftover container 677ac7680467
+stopped leftover container 99c1b1c249b5
+final-base-r3 end 02:41:21 exit 0
+final-r6.1-r3 start 02:41:21, cut after 108 min
+stopped leftover container be95a1f227e9
+stopped leftover container c009ad3fa831
+final-r6.1-r3 end 03:39:30 exit 0
+repeat 3 done in 87 min, $40.10 so far
+schedule sha256 by model: base 07b3f6d01fba403d, r6.1 07b3f6d01fba403d
+base       r1: 35 of 144 under the auto-submit rule, 19 submitted by the model; 22 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 0}; 148 episodes
+r6.1       r1: 120 of 144 under the auto-submit rule, 103 submitted by the model; 33 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 4}; 148 episodes
+base       r2: 43 of 144 under the auto-submit rule, 19 submitted by the model; 23 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 1}; 148 episodes
+r6.1       r2: 116 of 144 under the auto-submit rule, 105 submitted by the model; 33 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 4}; 148 episodes
+base       r3: 32 of 144 under the auto-submit rule, 14 submitted by the model; 20 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 0}; 148 episodes
+r6.1       r3: 115 of 144 under the auto-submit rule, 97 submitted by the model; 33 of 36 tasks with a pass; apart {'kb-16090-reduce_prod': 3}; 148 episodes
+base: lowest 32, mean 36.67, highest 43 over 3 repeats [35, 43, 32]
+r6.1: lowest 115, mean 117.00, highest 120 over 3 repeats [120, 116, 115]
+repeat 1, same seeds: r6.1 - base = 85 passes
+repeat 2, same seeds: r6.1 - base = 73 passes
+repeat 3, same seeds: r6.1 - base = 83 passes
+conservative pair: r6.1 at its lowest repeat 115 against base at its highest 43, a difference of 72
+final eval end 2026-12-14T03:39:30Z, $40.10 with what was spent before
+FINAL_RESUME_END 03:39:30 exit 0

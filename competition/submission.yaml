@@ -78,22 +78,32 @@ run:
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
   metric: "held-out kernel attempts that pass hidden-shape grading"  # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: "passes of 144"
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
+  unit: "passes of 432: 36 held-out tasks x 4 attempts x 3 repeats"
+  baseline: 110     # headline number WITHOUT your change (base commit, or the base model)
+  value: 351       # the same WITH it
   repeats: 3        # how many times you measured each side. At least 3.
   seed: 0
-  conditions: "PENDING the paired final evaluation: the base model and the trained model in one job, 3 repeats
-    each, the same generation and hidden-shape grading seeds for both models at each repeat. 36 held-out tasks x 4
-    attempts (kb-16090-reduce_prod reported apart), up to 12 turns each, medium reasoning effort, temperature 1.0,
-    top_p 1.0, 30,000 max tokens, timing arm. An attempt that ends without a submit is graded on its last kernel that
-    passed test, for both models. baseline, value and points stay empty until that evaluation measures them; the
-    earlier single-run numbers are in SUBMISSION.md as provisional."    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "The base model and the trained model in one job on one node with two H100 NVL GPUs, vLLM on one and
+    the grader on the other, eval ref 50877ba4: 3 repeats each, with the same generation and hidden-shape grading seeds
+    for both models at each repeat. 36 held-out tasks x 4 attempts per repeat (kb-16090-reduce_prod reported apart), up
+    to 12 turns each, medium reasoning effort, temperature 1.0, top_p 1.0, 30,000 max tokens per reply, timing arm. An
+    attempt that ends without a submit is graded on its last kernel that passed test, for both models. Counting only
+    kernels the model submitted itself, the base passes 52 of 432 and the trained model 305. A GPU driver hang stopped
+    one base run; after a reboot the job resumed on the same plan (380e0abe) and reran it from the start on its seeds,
+    and the stopped run contributes no attempt."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  points:           # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+    - {label: "repeat 1, auto-submit rule, passes of 144", baseline: 35, value: 120}
+    - {label: "repeat 2, auto-submit rule, passes of 144", baseline: 43, value: 116}
+    - {label: "repeat 3, auto-submit rule, passes of 144", baseline: 32, value: 115}
+    - {label: "repeat 1, submitted by the model, passes of 144", baseline: 19, value: 103}
+    - {label: "repeat 2, submitted by the model, passes of 144", baseline: 19, value: 105}
+    - {label: "repeat 3, submitted by the model, passes of 144", baseline: 14, value: 97}
+    - {label: "kb-16090-reduce_prod, reported apart, auto-submit rule, passes of 12", baseline: 1, value: 11}
+    - {label: "kb-16090-reduce_prod, reported apart, submitted by the model, passes of 12", baseline: 0, value: 8}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -175,17 +185,18 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
+artifacts: ["competition/results/final-eval-20261214"]       # paths with logs, traces or profiles
 agents:            # coding agents used: - {name: "Claude Code", model: "..."}
   - {name: "Claude Code", model: "Claude Opus 5.5"}
 notes: "Training chain: SFT round 2 (956 rows from gpt-oss-120b episodes) -> RL rounds 1 and 2 -> RL round 3, its adapter
   merged into round 2 with stochastic rounding (R3-SR) -> RL round 4 on R3-SR: 271 groups, 2,158 completions, 68
   steps, LoRA r 32, lr 1e-5, one H200. In one earlier eval without the auto-submit rule, the base passed 9 of 144, SFT
   round 2 68, RL round 1 89 and RL round 2 101; rounds 3 and 4 were each level with the round before in paired evals."           # free form: anything else the judges should know
-limitations: "The base and the trained model were evaluated in separate launches, once each under the rule, on
-  different grading GPUs and weight formats; the rule's three repeats are not met. A pass means correct on hidden
-  shapes, not faster: on four of seven showcase tasks torch.compile of the reference is faster at the largest shape.
-  Three of the 36 held-out tasks have no pass in the reported run."     # free form: where it does not help, what it costs, what you did not test
+limitations: "A pass means correct on hidden shapes, not faster: on four of seven showcase tasks torch.compile of the
+  reference is faster at the largest shape. The held-out tasks also served to choose between checkpoints during
+  development, so the result measures fresh seeds on familiar tasks; generalization to unseen tasks is not measured.
+  In its 12 attempts per task the trained model never passed 3 of the 36 scored tasks (gptoss-moe-experts-mxfp4,
+  kb-580-binary_cross_entropy2_d, kb-970-generator), and the base never passed 7."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

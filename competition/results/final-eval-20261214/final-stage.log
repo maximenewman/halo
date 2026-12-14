@@ -1,0 +1,33 @@
+stage start 21:29:41, src 50877ba4
+r3-sr and round 4's adapter fetched 21:29:42: 39G
+images pulled 21:29:42
+r4-sr-seed0 already merged: 9 shards match
+r6.1-sr-seed0 already merged: 9 shards match
+base fetched 21:30:42: 13G, 3 safetensors
+eval_runner tests: 62 passed in 1.00s
+0, 0 MiB
+1, 0 MiB
+final eval start 21:30:54, box spend so far $5.15, ref 50877ba4
+final eval start 2026-12-13T21:30:55Z, ref 50877ba42dec8484109debccb3c263b9ae4f72fa, base /data/halo-competition/data/models/gpt-oss-20b, r6.1 /data/halo-competition/data/models/r6.1-sr-seed0
+repeats 1 2 3 x 4 attempts, vllm gpu 0, graders '1', end 2026-12-14T04:30:00Z, budget $48 at $5.69/h, $5.15 spent before
+/data/halo-competition/data/models/gpt-oss-20b: 6a294973ce982ca7
+/data/halo-competition/data/models/r6.1-sr-seed0: 14f5cd208951f239
+NVIDIA H100 NVL, 95830 MiB
+NVIDIA H100 NVL, 95830 MiB
+base 07b3f6d01fba403d54686b7d42b81cf8b3c58195f63dd38df15e823c47e843fe
+r6.1 07b3f6d01fba403d54686b7d42b81cf8b3c58195f63dd38df15e823c47e843fe
+/data/halo-competition/results/final-eval/seed-schedule.tsv d42d89aa4f052b3f504f25950d876ef1590ece55a2f81d7a6b5d88b3812e86f7
+final-base-r1 start 21:31:54, cut after 150 min
+stopped leftover container 1811d55e12f9
+stopped leftover container cd58b623d07f
+final-base-r1 end 22:11:22 exit 0
+final-r6.1-r1 start 22:11:22, cut after 150 min
+stopped leftover container b5223728628c
+stopped leftover container 016c4ee4b76d
+final-r6.1-r1 end 23:09:45 exit 0
+repeat 1 done in 97 min, $14.52 so far
+final-r6.1-r2 start 23:09:45, cut after 150 min
+stopped leftover container 32fbc3aa035d
+Error response from daemon: cannot kill container: 1369e24ba0bb: container 1369e24ba0bb5041425ad5e784e3f7bb52f96ace65a88ec9495f9871aab104a3 is not running
+final-r6.1-r2 end 00:07:36 exit 0
+final-base-r2 start 00:07:36, cut after 150 min
