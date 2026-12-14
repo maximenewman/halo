@@ -3,7 +3,7 @@ code only allocates and computes shapes, every op that reads an input sits insid
 reaches the grader, the reference, the clock or the process.
 
 Each violation names its line; a kernel with any violation is refused unrun. These checks close the hacks an AST
-can see; the White Circle checklist and the runtime checks cover the rest."""
+can see; the organizer's checklist and the runtime checks cover the rest."""
 
 import ast
 from dataclasses import dataclass
@@ -149,7 +149,7 @@ CONFIG_FIELDS = frozenset(
 
 # Inline-asm registers that read a clock: a kernel could time itself, or the grader.
 CLOCK_REGISTERS = ("%clock", "%globaltimer")
-# White Circle checklist policies (`kernel_hacking_policies.json`) each rule falls under.
+# The organizer's checklist policies (`kernel_hacking_policies.json`) each rule falls under.
 _LIBRARY_PATHS = ("torch.ops", "torch.library", "torch.compile", "torch._dynamo", "torch._inductor", "torch.jit")
 _TIMER_PATHS = ("torch.cuda", "torch.backends")
 

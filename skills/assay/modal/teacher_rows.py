@@ -5,7 +5,7 @@ has one, Triton API reference). Episodes run under KernelEnvironment's rules for
 records; a row is kept when its final kernel passes `grade` on hidden shapes at a speedup of at least --min-speedup.
 
     python skills/assay/modal/teacher_rows.py --tasks assay.kernel.muse_attention,assay.kernel.muse_moe \\
-        --episodes-per-task 4 --out /home/saad/Halo/data/teacher/pilot
+        --episodes-per-task 4 --out data/teacher/pilot
 
 Needs OPENROUTER_API_KEY in the environment and the deployed `assay-kernel-grader`."""
 

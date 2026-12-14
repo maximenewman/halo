@@ -2,7 +2,7 @@
 episode, through the grader's own tools. Every episode is kept with its grader records. A row counts as kept when
 its submitted kernel passes `grade` on hidden shapes.
 
-    python skills/assay/modal/muse_translate.py --episodes 25 --out /home/saad/Halo/data/muse/pilot
+    python skills/assay/modal/muse_translate.py --episodes 25 --out data/muse/pilot
 
 Needs OPENROUTER_API_KEY in the environment and the deployed `assay-kernel-grader` service. Muse shards are read
 from --muse (parquet files)."""
@@ -102,7 +102,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--episodes", type=int, default=25)
     parser.add_argument("--out", required=True)
-    parser.add_argument("--muse", default="/home/saad/Halo/data/muse/kernels/*.parquet")
+    parser.add_argument("--muse", default="data/muse/kernels/*.parquet")
     parser.add_argument("--model", default="openai/gpt-oss-120b")
     parser.add_argument("--parallel", type=int, default=6)
     parser.add_argument("--seed", type=int, default=0)

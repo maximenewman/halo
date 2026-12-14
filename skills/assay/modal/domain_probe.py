@@ -2,7 +2,7 @@
 reply per sample, graded with `bench` by the deployed `assay-kernel-grader`. Shows where a model falters, by domain
 and by language, before either is chosen.
 
-    python skills/assay/modal/domain_probe.py --out /home/saad/Halo/data/logs/language-probe.jsonl
+    python skills/assay/modal/domain_probe.py --out data/logs/language-probe.jsonl
 
 Needs OPENROUTER_API_KEY in the environment."""
 

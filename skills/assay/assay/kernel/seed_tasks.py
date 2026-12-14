@@ -1,5 +1,5 @@
 """Seed tasks from gpt-oss-20b's own shapes (hidden 2880, 32 experts top-4, clamped SwiGLU), written by hand so the
-grader has known-answer tasks before Maxime's generator lands. `python -m assay.kernel.seed_tasks out.jsonl`."""
+grader has known-answer tasks before the task generator lands. `python -m assay.kernel.seed_tasks out.jsonl`."""
 
 import json
 import sys

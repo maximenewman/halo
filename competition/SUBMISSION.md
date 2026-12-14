@@ -9,7 +9,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Model: openai/gpt-oss-20b
 - Best-use tracks: none
 - Team lead: @maximenewman
-- Team: @maximenewman and @saadu7 on GitHub; Maxime910 and saadu1 on Hugging Face
+- Team: @maximenewman and @saadu7
 - Branch of the public fork that holds the final code: ft-gpt-oss, https://github.com/maximenewman/halo/tree/ft-gpt-oss
 - Writeup: https://huggingface.co/spaces/halo-maxime-saad/umutima-20b-writeup
 
