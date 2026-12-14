@@ -126,11 +126,11 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "halo-maxime-saad/gpt-oss-20b-r6.1-kernels"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
   recipe: "competition/recipe/r6.1-grpo.yaml"            # path of the Halo config you trained with
   command: "torchrun --nproc_per_node=1 --master_port=29511 scripts/training/grpo/offline.py competition/recipe/r6.1-grpo.yaml"           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
+  dataset: "halo-maxime-saad/gpt-oss-20b-r6.1-kernels-data"           # where your FULL training dataset is, on HuggingFace
   dataset_code: "competition/recipe/README.txt"      # path of the code that generated it
   generated_with:       # models that generated the data, each as "<service>: <model>"
     - "OpenRouter: openai/gpt-oss-120b, pinned to DeepInfra for round 1 and the generated-task pilot; the run on the remaining generated tasks was not pinned and went through nine providers: AkashML, Amazon Bedrock, BaseTen, CoreWeave, Crusoe, Parasail, PrimeIntellect, SambaNova and Together"
