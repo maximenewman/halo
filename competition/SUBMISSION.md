@@ -79,3 +79,4 @@ each level with the round before.
 <!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
 
 - Rules read and accepted by: @maximenewman, 2026-12-02
+- Rules read and accepted by: @saadu7, 2026-12-14
