@@ -37,8 +37,10 @@ title: "gpt-oss-20b post-trained with Halo to write Triton kernels that pass gra
 description: "gpt-oss-20b writes a Triton kernel for a PyTorch operation in a multi-turn tool loop (compile, test, bench,
   submit), and a grader checks the submitted kernel against the reference on input shapes the model never sees. Training
   is Halo end to end: SFT on gpt-oss-120b teacher episodes, then offline GRPO (scripts/training/grpo/offline.py) on the
-  model's own graded attempts at training tasks, with a binary pass reward and a mean_center group advantage, each
-  adapter merged into bf16 with stochastic rounding. The last round (R6.1) trains repairs: at training-task states just
+  model's own graded attempts at training tasks, with a mean_center group advantage. In rounds 1 to 4 a failing kernel
+  scores 0 and a passing one 0.2, rising to 1.0 with its speedup over the reference up to 4x; in R6.1 a pass scores 1
+  and a fail 0. Adapters are merged into bf16, with stochastic rounding from round 3 on (R3-SR, R4 and R6.1) and Halo's
+  round-to-nearest merge before that. The last round (R6.1) trains repairs: at training-task states just
   past a failing tool reply, the model samples 8 next turns, each graded on its own kernel, and offline GRPO trains on
   those groups. The 37 held-out tasks never enter training, and generated tasks whose op set matches a held-out one are
   dropped."

@@ -18,8 +18,9 @@ submits a kernel, and a grader checks the submitted kernel against the reference
 base model often fails to submit at all, or writes host-side PyTorch instead of a kernel.
 
 Training runs in Halo throughout. SFT on 956 rows from gpt-oss-120b episodes comes first. Four rounds of offline GRPO
-follow, each on the model's own graded attempts at training tasks with a pass or fail reward and a mean_center group
-advantage. Each adapter is merged into bf16 with stochastic rounding. The last round trained 2,158 completions in 271
+follow, each on the model's own graded attempts at training tasks with a mean_center group advantage. A failing
+kernel scores 0 and a passing one 0.2, rising to 1.0 with its speedup over the reference up to 4x. Adapters are merged
+into bf16, with stochastic rounding from round 3 on and Halo's round-to-nearest merge before that. The last round trained 2,158 completions in 271
 groups over 68 steps. The 37 held-out tasks never enter training, and generated tasks whose op set matches a held-out
 one are dropped.
 
