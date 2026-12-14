@@ -62,7 +62,7 @@ competition/trajectories.tar.gz.
 
 ## What it builds on
 
-<!-- DRAFT: the participant names reused published work; builds_on is empty until then. -->
+GPUMODE/KernelBook: 33 of the 37 held-out eval tasks and the KernelBook training tasks come from it.
 
 ## Limits
 
