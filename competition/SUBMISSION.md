@@ -24,7 +24,9 @@ completions in 271 groups over 68 steps.
 
 The last round, R6.1, trains repairs: at training-task states just past a
 failing tool reply, the round-4 model samples 8 next turns, each graded on its own kernel, pass 1 and fail 0, and
-offline GRPO trains on those groups. Adapters are merged into bf16, with stochastic rounding from round 3 on and
+offline GRPO trains on those groups: 584 fresh replies plus 64 regraded, of which the 44 groups with mixed outcomes
+(319 completions on 23 tasks) trained over 10 steps. On 19 held-back repair histories, R6.1 passes 85 of 152 against
+round 4's 68. Adapters are merged into bf16, with stochastic rounding from round 3 on and
 Halo's round-to-nearest merge before that. The 37 held-out tasks never enter training, and generated tasks whose op
 set matches a held-out one are dropped.
 
@@ -35,6 +37,10 @@ Both models ran in one job, 3 repeats each, with the same generation and grading
 110: 120, 116 and 115 against 35, 43 and 32. An attempt that ends without a submit is graded on its last kernel that
 passed test, for both models. The model's own submits alone give 305 against 52. kb-16090-reduce_prod, reported
 apart, passes 11 of 12 against 1.
+
+Per task, R6.1 beats the base on 33 of the 36 tasks, ties on 3 and trails on none (sign test p = 2.3e-10). The mean
+per-task gain is 55.8 points, with a 95% task-bootstrap interval of 48.1 to 62.7, and 58.6 points counting only the
+model's own submits.
 
 Settings: up to 12 turns, medium reasoning effort, temperature 1.0, top_p 1.0, 30,000 max tokens per reply, on one
 node with two H100 NVL GPUs. A GPU driver hang stopped one base run; it was rerun from the start on its seeds, and the
@@ -58,7 +64,9 @@ It needs 2 H100 GPUs on one node: one serves the model with vLLM and the other g
 A pass means correct on hidden shapes, not faster: on four of seven showcase tasks torch.compile of the reference is
 faster at the largest shape. The held-out tasks also served to choose between checkpoints during development, so the
 result measures fresh seeds on familiar tasks; generalization to unseen tasks is not measured. In its 12 attempts per task the
-trained model never passed 3 of the 36 scored tasks, and the base never passed 7. In paired evals, rounds 3 and 4 were
+trained model never passed 3 of the 36 scored tasks, and the base never passed 7. R6.1 learned from a fixed pool of
+round 4's failures and never from fresh failures of the model being trained, and it left out repair prompts over
+8,192 tokens. In paired evals, rounds 3 and 4 were
 each level with the round before.
 
 ## Acknowledgment

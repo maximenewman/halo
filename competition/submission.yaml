@@ -191,12 +191,21 @@ agents:            # coding agents used: - {name: "Claude Code", model: "..."}
 notes: "Training chain: SFT round 2 (956 rows from gpt-oss-120b episodes) -> RL rounds 1 and 2 -> RL round 3, its adapter
   merged into round 2 with stochastic rounding (R3-SR) -> RL round 4 on R3-SR: 271 groups, 2,158 completions, 68
   steps, LoRA r 32, lr 1e-5, one H200. In one earlier eval without the auto-submit rule, the base passed 9 of 144, SFT
-  round 2 68, RL round 1 89 and RL round 2 101; rounds 3 and 4 were each level with the round before in paired evals."           # free form: anything else the judges should know
+  round 2 68, RL round 1 89 and RL round 2 101; rounds 3 and 4 were each level with the round before in paired evals. R6.1 on RL round 4: repair turns branched just
+  after a failed check in round 4's own training-task episodes, 73 histories x 8 fresh replies (584) plus 64 earlier
+  replies regraded, each graded on its own kernel (visible test, hidden seeds 101 to 103), pass 1 and fail 0; trained on
+  the 44 groups with mixed outcomes (319 completions, 23 tasks), 10 steps, LoRA r 32, lr 1e-5, no teacher and no hints.
+  On 19 held-back repair histories, 8 attempts each, round 4 passes 68 of 152 and R6.1 85. Rounds not kept: R5
+  (episode-level credit), R6.2 (76 of 152 on those histories) and R6.2b (78). Final eval per task, 36 tasks with 12
+  attempts per model: R6.1's pass rate beats the base's on 33 tasks, ties on 3 and trails on none (two-sided sign test
+  p = 2.3e-10); the mean per-task gain is 55.8 points, 95% interval 48.1 to 62.7 by a task bootstrap of 100,000
+  resamples, and 58.6 points (49.5 to 66.9) counting only the model's own submits."           # free form: anything else the judges should know
 limitations: "A pass means correct on hidden shapes, not faster: on four of seven showcase tasks torch.compile of the
   reference is faster at the largest shape. The held-out tasks also served to choose between checkpoints during
   development, so the result measures fresh seeds on familiar tasks; generalization to unseen tasks is not measured.
   In its 12 attempts per task the trained model never passed 3 of the 36 scored tasks (gptoss-moe-experts-mxfp4,
-  kb-580-binary_cross_entropy2_d, kb-970-generator), and the base never passed 7."     # free form: where it does not help, what it costs, what you did not test
+  kb-580-binary_cross_entropy2_d, kb-970-generator), and the base never passed 7. R6.1 trained on failures from a fixed pool of round 4's episodes, not on fresh failures of
+  the model being trained, and left out repair prompts over 8,192 tokens (2 groups)."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
