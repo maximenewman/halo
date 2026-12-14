@@ -5,6 +5,8 @@ from collections.abc import Mapping
 
 # Context key (and dataset column) of an episode's expected answer; a ``requires_answer`` env grades against it.
 ANSWER_KEY = "answer"
+# Context key (and dataset column) of an episode's sampling seed: the eval sends turn t's request with this seed plus t.
+SAMPLING_SEED_KEY = "sampling_seed"
 # ``info`` keys of the row context an episode was reset with, and of whether it ended on the model's own answer.
 CONTEXT_KEY = "context"
 COMPLETED_KEY = "completed"

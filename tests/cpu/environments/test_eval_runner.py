@@ -170,7 +170,7 @@ async def test_an_extra_body_over_a_field_the_eval_writes_refuses_the_eval(monke
         await collect_results(_tooled_env(), [{"prompt": "q", "context": {}}], client=object(), rollout=rollout)
 
 
-@pytest.mark.parametrize("field", ["temperature", "model", "tools"])
+@pytest.mark.parametrize("field", ["temperature", "model", "tools", "seed"])
 async def test_an_extra_body_over_a_field_the_sdk_takes_as_a_keyword_refuses_the_eval(monkeypatch, field):
     """The SDK lays extra_body over the whole body, keyword fields included: ``{"temperature": 0}`` would sample the
     whole eval greedily under the run's name."""
@@ -201,6 +201,26 @@ async def test_an_extra_body_set_before_the_run_reaches_every_request(monkeypatc
     rollout = RolloutConfig(model_name="m", max_tokens=16)
     await collect_results(_tooled_env(), [{"prompt": "task", "context": {}}], client=object(), rollout=rollout)
     assert len(sent) == 2 and all(request["extra_body"]["provider"] == {"order": ["a"]} for request in sent)
+
+
+@pytest.mark.parametrize(
+    ("context", "seeds", "recorded"), [({"sampling_seed": 41}, [41, 42], 41), ({}, [NOT_GIVEN] * 2, None)]
+)
+async def test_a_context_sampling_seed_seeds_each_turn_of_its_episode_apart(monkeypatch, context, seeds, recorded):
+    """A paired eval gives each attempt its own seed: turn t samples from that seed plus t, so two turns never share
+    one, and the episode records the seed it ran on; with none, no request carries a seed."""
+    sent = []
+    replies = iter([_tool_call_response(), chat_reply("done")])
+
+    async def _chat(client, **request):
+        sent.append(request)
+        return next(replies)
+
+    monkeypatch.setattr(eval_runner, "chat_completion", _chat)
+    rollout = RolloutConfig(model_name="m", max_tokens=16)
+    traj = await run_episode(_tooled_env(), "task", context, client=object(), rollout=rollout, extra_body={})
+    assert [request["seed"] for request in sent] == seeds
+    assert traj.info[eval_runner.EVAL_STATS_KEY]["sampling_seed"] == recorded
 
 
 def _tooled_env(**kw) -> NativeToolUseEnvironment:

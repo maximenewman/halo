@@ -36,10 +36,12 @@ title: "gpt-oss-20b post-trained with Halo to write Triton kernels that pass gra
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
 description: "gpt-oss-20b writes a Triton kernel for a PyTorch operation in a multi-turn tool loop (compile, test, bench,
   submit), and a grader checks the submitted kernel against the reference on input shapes the model never sees. Training
-  is Halo end to end: SFT on gpt-oss-120b teacher episodes, then four rounds of offline GRPO
-  (scripts/training/grpo/offline.py) on the model's own graded attempts at training tasks, with a binary pass reward
-  and a mean_center group advantage, each adapter merged into bf16 with stochastic rounding. The 37 held-out tasks never
-  enter training, and generated tasks whose op set matches a held-out one are dropped."
+  is Halo end to end: SFT on gpt-oss-120b teacher episodes, then offline GRPO (scripts/training/grpo/offline.py) on the
+  model's own graded attempts at training tasks, with a binary pass reward and a mean_center group advantage, each
+  adapter merged into bf16 with stochastic rounding. The last round (R6.1) trains repairs: at training-task states just
+  past a failing tool reply, the model samples 8 next turns, each graded on its own kernel, and offline GRPO trains on
+  those groups. The 37 held-out tasks never enter training, and generated tasks whose op set matches a held-out one are
+  dropped."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -123,8 +125,8 @@ finetune:
     - "Modal: gpt-oss-20b, the team's SFT and RL checkpoints"
     - "rorqual and nibi (Digital Research Alliance of Canada): gpt-oss-20b, the team's RL round 2 checkpoint"
     - "Hugging Face Jobs: gpt-oss-20b, the team's R3-SR checkpoint"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
+  eval_command: "bash skills/agora/cluster/heldout_eval.sh <model Hub id or directory> <seed: 1, 2 or 3>"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_data: "skills/agora/results/hill-climb-28780657/tasks.jsonl"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
@@ -183,4 +185,4 @@ limitations: "The base and the trained model were evaluated in separate launches
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {model: "openai/gpt-oss-20b", candidate: "RL round 4 (r4-sr-seed0)"}  # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra: {model: "openai/gpt-oss-20b", candidate: "RL round 6.1 (r6.1-sr-seed0)"}  # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
