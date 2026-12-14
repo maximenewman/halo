@@ -42,9 +42,21 @@ fi
 name=heldout-$(basename "$MODEL_DIR")-r$REPEAT-$(date -u +%Y%m%d-%H%M%S)
 OUT=$R/results/$name
 # vLLM binds a socket at <job temp>/ht/<36-character id>, and a socket path holds at most 107 characters.
-TMPD=$R/tmp/h$REPEAT-$$
-[ ${#TMPD} -le 67 ] || { echo "HELDOUT_EVAL_REFUSED: $TMPD leaves too little of vLLM's 107-character socket path; set SCRATCH to a shorter path"; exit 1; }
 mkdir -p "$OUT" || exit 1
+TMPD=$(mktemp -d "$R/tmp/h$REPEAT-XXXXXX") || exit 1
+[ ${#TMPD} -le 67 ] || { rmdir "$TMPD"; echo "HELDOUT_EVAL_REFUSED: $TMPD leaves too little of vLLM's 107-character socket path; set SCRATCH to a shorter path"; exit 1; }
+job=
+cleanup() {  # on any exit: the job, its containers, which can outlive it, and its copy of the weights
+    [ -z "$job" ] || kill "$job" 2> /dev/null
+    for c in $(docker ps -q); do
+        docker inspect --format '{{range .Mounts}}{{.Source}} {{end}}' "$c" | grep -q "$TMPD/checkout" \
+            && docker kill "$c" > /dev/null
+    done
+    rm -rf "$TMPD/eval/model"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 python3 "$HERE/seed_schedule.py" write "$TASKS" --repeat "$REPEAT" --attempts 4 --out "$OUT/schedule-planned.tsv" \
     > /dev/null || exit 1
 echo "$name start $(date -u +%T): $MODEL at repeat $REPEAT, checkout $REF"
@@ -52,13 +64,12 @@ env SCRATCH="$SCRATCH" HALOC_EXEC="$HERE/halo_exec_docker.sh" VSIF="$VSIF" REF="
     MODEL_DIR="$MODEL_DIR" TASKS="$TASKS" ARM=timing TIMING=train EFFORT=medium SAMPLES=1 MAX_TOKENS=30000 WORKERS=32 \
     DROP_PREFIX= FALLBACK=1 KEEP_REASONING=1 PROGRESS=1 SCHEDULE="$OUT/schedule-planned.tsv" VLLM_GPU=0 \
     GRADER_GPUS=1 SLURM_JOB_ID="$name" SLURM_TMPDIR="$TMPD" \
-    bash "$HERE/kernel_env_eval.sbatch" > "$R/logs/$name.out" 2>&1
+    bash "$HERE/kernel_env_eval.sbatch" > "$R/logs/$name.out" 2>&1 &
+job=$!
+wait "$job"
 code=$?
-for c in $(docker ps -q); do  # the job's containers can outlive it
-    docker inspect --format '{{range .Mounts}}{{.Source}} {{end}}' "$c" | grep -q "$TMPD/checkout" \
-        && docker kill "$c" > /dev/null
-done
-rm -rf "$TMPD/eval/model"  # the job's copy of the weights
+job=
+cleanup
 echo "$name end $(date -u +%T) exit $code, log $R/logs/$name.out"
 [ "$code" = 0 ] || exit "$code"
 python3 "$HERE/seed_schedule.py" used "$OUT/trajectories.jsonl" --repeat "$REPEAT" --out "$OUT/schedule-used.tsv" \
