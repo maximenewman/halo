@@ -43,3 +43,15 @@ Infrastructure stops. No attempt from a stopped run is in the results.
 - The second resume, at 01:33:07, checked both models' hashes against the recorded ones, kept the three finished
   runs, and ran base repeat 2 from the start on its original seeds, then repeat 3. It ended at 03:39:30 with exit 0.
 - The box's spend for the whole eval, as the job logged it: $40.10.
+
+Reproducing with this branch
+- The numbers above were measured at eval revision 50877ba4 with its final_eval.sh, which runs both models in one
+  job. finetune.eval_command, skills/agora/cluster/heldout_eval.sh, runs one model at one repeat with the same
+  settings and the same repeat's seeds.
+- Two later commits change only how heldout_eval.sh runs, not what it scores: aa3d8fd6 keeps the job's temp path
+  short enough for vLLM's socket (a path over 107 characters stopped vLLM at start), and 25f08666 gives each run its
+  own temp directory and cleans up its job, containers and copy of the weights on any exit.
+- Check on 2026-12-14 at 25f08666, from a fresh clone on the eval box with an empty scratch root and Hugging Face
+  cache and no token: heldout_eval.sh openai/gpt-oss-20b 1 downloaded the model from the Hub (13 GB in 13 s),
+  started vLLM and the grader, and graded its first 3 episodes by 04:10. A TERM at 04:11 left no job process, no
+  container, no GPU process and no copy of the weights. The run was stopped there, so it gives no score.
